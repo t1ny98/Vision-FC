@@ -1,42 +1,480 @@
-<!DOCTYPE html><html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>VISION FC Cloud</title><meta name="theme-color" content="#142C48"><style>
-:root{--bg:#f3f6f9;--card:#fff;--fg:#233242;--mut:#617386;--line:#dce4ea;--pri:#087f8c} @media(prefers-color-scheme:dark){:root{--bg:#111a23;--card:#1c2934;--fg:#e2eaf1;--mut:#a1b3bc;--line:#354452;--pri:#20a4b3}}*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--fg);font:15px system-ui,Arial}header{background:#142c48;color:white;padding:17px}h1{margin:0;font-size:23px}small,.mut{color:var(--mut);font-size:13px}header small{color:#b6cfdf}nav{display:flex;gap:5px;overflow:auto;position:sticky;top:0;background:var(--card);padding:8px;z-index:2;border-bottom:1px solid var(--line)}button{cursor:pointer}nav button{flex:1;white-space:nowrap;border:0;padding:10px;border-radius:8px;background:transparent;color:var(--fg);font-weight:700}nav button.active,.primary{background:var(--pri)!important;color:white!important}main{max-width:1050px;margin:auto;padding:12px}.card,.team{background:var(--card);border:1px solid var(--line);border-radius:12px;margin-bottom:12px;padding:12px}.row{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.grow{flex:1}.btn{background:var(--card);color:var(--fg);border:1px solid var(--line);border-radius:9px;padding:10px 12px;min-height:40px}.danger{color:#d04e44}.hidden{display:none!important}input,select,textarea{color:var(--fg);background:var(--card);border:1px solid var(--line);border-radius:9px;padding:9px;font:inherit}input[type=checkbox]{height:20px;width:20px;accent-color:var(--pri)}button:disabled{opacity:.5}table{border-collapse:collapse;width:100%}th,td{padding:8px 5px;border-bottom:1px solid var(--line);text-align:left}th{font-size:12px;color:var(--mut)}.c{text-align:center}.badge{background:#e6dba1;color:#111;border-radius:7px;padding:3px 7px;font-weight:800}.gk{font-size:11px;background:#345fbd;color:white;padding:2px 5px;border-radius:4px}.teams{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px}.team{padding:0;overflow:hidden}.team h3{margin:0;padding:10px}.team p{padding:0 10px}.team ol{padding:0 18px 12px 35px}.team li{padding:4px}dialog{background:var(--card);color:var(--fg);border:1px solid var(--line);border-radius:14px;width:min(95vw,420px)}dialog label{display:block;font-size:13px;margin:8px 0}dialog input:not([type=checkbox]){width:100%}textarea{width:100%;min-height:190px}#status{font-weight:700;color:var(--pri)}.notice{border-left:4px solid #d39a30;padding:8px;background:var(--card)}@media(max-width:570px){.hide-m{display:none}td,th{padding:7px 3px}}
-</style></head><body><header><h1>⚽ VISION FC CLOUD</h1><small>Cầu thủ · Chia đội · Thành tích · Đồng bộ Google</small></header><nav id="nav"><button class="active" data-tab="players">Cầu thủ</button><button data-tab="split">Chia đội</button><button data-tab="history">Lịch sử</button><button data-tab="data">Dữ liệu</button></nav><main><div class="card"><div class="row"><b id="who">Chưa đăng nhập</b><span class="grow"></span><span id="status">Chưa kết nối</span><button class="btn primary" id="login">Đăng nhập Google</button><button class="btn hidden" id="logout">Đăng xuất</button></div><p class="mut" id="uidInfo"></p></div>
-<section id="players"><div class="card"><div class="row"><b>Tổng <span id="total">0</span> · Tham dự <span id="att">0</span></b><span class="grow"></span><button class="btn primary admin" id="add">+ Thêm</button></div><div class="row" style="margin-top:10px"><input id="search" class="grow" placeholder="Tìm cầu thủ"><button class="btn admin" id="all">Chọn hết</button><button class="btn admin" id="none">Bỏ chọn</button></div><p class="mut">Tham dự gồm Admin chọn thủ công hoặc Member tự đăng ký. Sức mạnh thay đổi +1 khi vô địch, −1 khi tham dự không vô địch.</p></div><div class="card" style="overflow:auto"><table><thead><tr><th>Đi</th><th>Cầu thủ</th><th class="c">SM</th><th class="hide-m">Tuổi</th><th class="c">VĐ</th><th></th></tr></thead><tbody id="pbody"></tbody></table></div></section>
-<section id="split" class="hidden"><div class="card"><div class="row"><label for="count">Số đội</label><select id="count"><option value="auto">Tự động</option><option value="2">2 đội</option><option value="3">3 đội</option><option value="4">4 đội</option></select><button class="btn primary admin grow" id="random">RANDOM ĐỘI</button></div><p id="spmsg" class="mut">Admin chọn người tham dự trước khi chia đội.</p></div><div id="teams" class="teams"></div><div id="result" class="card hidden"><div class="row"><label for="date">Ngày</label><input id="date" type="date"><button class="btn" id="copy">Copy đội hình</button></div><p class="mut">Admin chọn đội vô địch để cập nhật thành tích.</p><div id="champ" class="row"></div></div></section>
-<section id="history" class="hidden"><div class="card" style="overflow:auto"><table><thead><tr><th>Ngày</th><th>Số người</th><th>Vô địch</th><th></th></tr></thead><tbody id="hbody"></tbody></table></div></section>
-<section id="data" class="hidden"><div class="card"><h3>Đăng ký tham dự (Member)</h3><p class="mut" id="linkState"></p><label id="memberArea"><input id="register" type="checkbox"> Tôi tham dự trận tới</label><p class="mut">Member sao chép UID ở đầu trang và gửi Admin. Admin sửa hồ sơ cầu thủ, gán UID để cho phép thành viên tự đăng ký.</p></div><div class="card"><h3>Sao lưu & Khởi tạo</h3><div class="row"><button class="btn" id="export">Xuất JSON</button><label class="btn admin" for="import">Nhập JSON</label><input class="hidden" id="import" type="file" accept=".json,application/json"><button class="btn admin" id="seed">Khởi tạo 33 VĐV, 4 giải</button><button class="btn danger admin" id="reset">Khôi phục dữ liệu gốc</button></div><p class="mut">Chỉ dùng “Khởi tạo” khi Cloud chưa có dữ liệu; khôi phục sẽ thay thế toàn bộ dữ liệu chính.</p></div></section>
-</main><dialog id="dialog"><form id="form"><h3 id="title">Cầu thủ</h3><label>Tên<input id="name" required maxlength="40"></label><label>Tuổi<input id="age" type="number" min="10" max="80"></label><label>Sức mạnh gốc<input id="base" type="number" min="1" max="10" required></label><label><input id="gk" type="checkbox"> Thủ môn</label><label>Firebase UID thành viên<input id="linkUid" placeholder="UID liên kết"></label><div class="row"><button type="button" class="btn danger" id="delPlayer">Xóa</button><span class="grow"></span><button type="button" class="btn" id="cancel">Hủy</button><button type="submit" class="btn primary">Lưu</button></div></form></dialog><dialog id="copyDialog"><textarea id="copyText" readonly></textarea><button class="btn" id="copyClose">Đóng</button></dialog>
-<script type="module">
-import {initializeApp} from 'https://www.gstatic.com/firebasejs/13.5.1/firebase-app.js';
-import {getFirestore,doc,collection,onSnapshot,setDoc,runTransaction} from 'https://www.gstatic.com/firebasejs/13.5.1/firebase-firestore.js';
-import {getAuth,GoogleAuthProvider,signInWithPopup,signOut,onAuthStateChanged} from 'https://www.gstatic.com/firebasejs/13.5.1/firebase-auth.js';
-const firebaseConfig={apiKey:"AIzaSyCRjp0535e_ozUiP8Se2gm9KZ8FC-ZAW7I",authDomain:"rvc-vision-fc.firebaseapp.com",projectId:"rvc-vision-fc",storageBucket:"rvc-vision-fc.firebasestorage.app",messagingSenderId:"514334962377",appId:"1:514334962377:web:8e3840a38f6e06b8535318"};
-// QUAN TRỌNG: Điền UID tài khoản Google quản trị sau khi đăng nhập lần đầu.
-const ADMIN_UID='YOUR_ADMIN_UID';
-const $=s=>document.getElementById(s),app=initializeApp(firebaseConfig),db=getFirestore(app),auth=getAuth(app),main=doc(db,'visionfc','main'),registrations=collection(db,'registrations');
-let D=null,user=null,admin=false,regs={},stops=[],editing=null,busy=false;
-const COLORS=[['XANH CHUỐI','#9BBB2F','#000'],['TRẮNG','#fff','#000'],['ĐỎ','#C00000','#fff'],['XANH DƯƠNG','#1F6FD1','#fff']];
-function esc(t){return String(t??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
-function notice(t){$('status').textContent=t}function today(){let d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')}function pretty(d){let p=String(d).split('-');return p.length===3?p.reverse().join('/'):d}function clamp(v){return Math.max(1,Math.min(10,Number(v)||5))}
-function defaults(){let raw=[['Truc Nguyen',28,0,'x--x'],['Huy Dang',29,0,'---x'],['Tiến Nê',30,0,'--x-'],['Hieu Pham',25,1,'---v'],['Duy Luong',28,0,'-x--'],['Hưng Trần 80kg',32,0,'---x'],['Nghia Nguyen 72kg',34,0,'-x-x'],['Duc Trinh',26,0,'----'],['Ha Nguyen',38,0,'--x-'],['Tam Tran 75kg',29,0,'----'],['Dinh Bui 70kg',27,0,'x--v'],['Binh Vo',33,1,'--xx'],['Au Dang',26,1,'-x--'],['KhanhPhan100kg',28,0,'---v'],['Khiem Nguyen',25,0,'----'],['Chủ căn tin',38,0,'----'],['Thien Dinh',28,0,'x--v'],['Thang Dinh',27,0,'---v'],['Phu Pham',28,0,'----'],['Huan Tran',26,0,'x--v'],['Khoa Nguyen',30,0,'-x-v'],['Tu Ho',24,1,'----'],['Long',41,0,'---v'],['Lân',30,0,'---v'],['Hoàng Đức',28,0,'x---'],['Tuan Le',28,0,'-x-v'],['Tuan Ngu',24,0,'x--v'],['Thinh Nguyen',40,0,'x-x-'],['Thành Nguyễn',29,0,'---v'],['Linh Pham',32,0,'---v'],['Toan Dang',28,1,'----'],['Thông',25,0,'--xv'],['Cảnh Trần',28,0,'vvvx']];let ds=['2026-09-14','2026-10-12','2026-11-16','2026-12-21'];return {app:'visionfc',version:2,nextId:34,updatedAt:new Date().toISOString(),players:raw.map((r,i)=>({id:'p'+(i+1),name:r[0],age:r[1],gk:!!r[2],base:5,att:false,linkedUid:''})),matches:ds.map((date,i)=>{let results={};raw.forEach((r,j)=>{let x=r[3][i];if(x==='x')results['p'+(j+1)]='W';else if(x==='-')results['p'+(j+1)]='L'});return {id:'m'+(i+1),date,champion:'',results}}),split:null}}
-function valid(o){return !!o&&Array.isArray(o.players)&&Array.isArray(o.matches)}
-function stats(d=D){let z={};if(!d)return z;d.players.forEach(p=>z[p.id]={power:clamp(p.base),wins:0,played:0});[...d.matches].sort((a,b)=>String(a.date).localeCompare(String(b.date))).forEach(m=>Object.entries(m.results).forEach(([id,v])=>{let s=z[id];if(!s)return;s.played++;if(v==='W'){s.wins++;s.power=clamp(s.power+1)}else if(v==='L')s.power=clamp(s.power-1)}));return z}
-function attending(p){return !!p.att||!!(p.linkedUid&&regs[p.linkedUid]?.att)}
-function render(){let ready=!!D;document.querySelectorAll('.admin').forEach(e=>{e.classList.toggle('hidden',!admin);if('disabled'in e)e.disabled=!admin||(!ready&&e.id!=='seed'&&e.id!=='reset')});$('login').classList.toggle('hidden',!!user);$('logout').classList.toggle('hidden',!user);$('who').textContent=user?(admin?'👑 Admin':'👤 Member')+' · '+(user.email||'Google'):'Chưa đăng nhập';$('uidInfo').textContent=user?'UID: '+user.uid+(ADMIN_UID==='YOUR_ADMIN_UID'?' · Cần điền UID này vào index.html và firestore.rules để kích hoạt Admin.':''):'';if(!D){$('pbody').innerHTML='<tr><td colspan="6">Chưa có dữ liệu Cloud. Admin khởi tạo trong tab Dữ liệu.</td></tr>';$('hbody').innerHTML='';$('teams').innerHTML='';$('total').textContent='0';$('att').textContent='0';$('result').classList.add('hidden');return}let st=stats(),q=$('search').value.toLowerCase();$('total').textContent=D.players.length;$('att').textContent=D.players.filter(attending).length;$('pbody').innerHTML=D.players.filter(p=>p.name.toLowerCase().includes(q)).sort((a,b)=>st[b.id].power-st[a.id].power||a.name.localeCompare(b.name,'vi')).map(p=>`<tr><td>${admin?`<input type="checkbox" data-att="${esc(p.id)}" ${p.att?'checked':''} aria-label="Chọn ${esc(p.name)}">`:(attending(p)?'✓':'')}</td><td>${esc(p.name)} ${p.gk?'<span class="gk">GK</span>':''}${p.linkedUid?' 🔗':''}</td><td class="c"><span class="badge">${st[p.id].power}</span></td><td class="hide-m">${esc(p.age)}</td><td class="c">${st[p.id].wins}</td><td>${admin?`<button class="btn" data-edit="${esc(p.id)}">Sửa</button>`:''}</td></tr>`).join('');$('hbody').innerHTML=[...D.matches].sort((a,b)=>String(b.date).localeCompare(String(a.date))).map(m=>{let by=Object.fromEntries(D.players.map(p=>[p.id,p.name]));return `<tr><td>${pretty(m.date)}</td><td>${Object.keys(m.results).length}</td><td>${esc(m.champion)} ${Object.keys(m.results).filter(id=>m.results[id]==='W').map(id=>esc(by[id]||'(đã xóa)')).join(', ')}</td><td>${admin?`<button class="btn danger" data-delmatch="${esc(m.id)}">Xóa</button>`:''}</td></tr>`}).join('');let own=D.players.find(p=>p.linkedUid===user?.uid);$('linkState').textContent=admin?'Admin quản lý người tham dự ở tab Cầu thủ.':own?'Cầu thủ liên kết: '+own.name:'Chưa liên kết UID với hồ sơ cầu thủ.';$('memberArea').classList.toggle('hidden',admin);$('register').disabled=!own;$('register').checked=!!regs[user?.uid]?.att;renderSplit()}
-function random(a){for(let i=a.length-1;i>0;i--){let j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a}
-function splitOnce(ps,k){let t=Array.from({length:k},()=>({members:[],sum:0}));function pick(pool){let a=[...pool].sort((x,y)=>x.members.length-y.members.length||x.sum-y.sum);return a[0]}function add(team,p){team.members.push(p);team.sum+=p.power}random(ps.filter(p=>p.gk)).sort((a,b)=>b.power-a.power).forEach(p=>{let free=t.filter(x=>!x.members.some(m=>m.gk));add(pick(free.length?free:t),p)});random(ps.filter(p=>!p.gk)).sort((a,b)=>b.power-a.power).forEach(p=>add(pick(t)));let sums=t.map(x=>x.sum);return {teams:t,score:Math.max(...sums)-Math.min(...sums)}}
-function viewTeams(){if(!D?.split?.teams)return [];let s=stats(),by=Object.fromEntries(D.players.map(p=>[p.id,{...p,...s[p.id]}]));return D.split.teams.map((t,i)=>{let m=t.ids.map(id=>by[id]).filter(Boolean).sort((a,b)=>Number(b.gk)-Number(a.gk)||b.power-a.power);return {idx:i,name:COLORS[i][0],bg:COLORS[i][1],fg:COLORS[i][2],members:m,power:m.reduce((v,p)=>v+p.power,0)}})}
-function renderSplit(){let ts=viewTeams(),split=D?.split;$('result').classList.toggle('hidden',!ts.length);$('teams').innerHTML=ts.map(t=>`<article class="team"><h3 style="background:${t.bg};color:${t.fg}">ĐỘI ${t.name} ${split.champ===t.idx?'🏆':''}</h3><p>${t.members.length} người · SM ${t.power}</p><ol>${t.members.map(p=>`<li>${esc(p.name)} ${p.gk?'(GK)':''} <b>${p.power}</b></li>`).join('')}</ol></article>`).join('');$('champ').innerHTML=admin&&split?.champ===null?ts.map(t=>`<button class="btn" data-winner="${t.idx}" style="background:${t.bg};color:${t.fg}">${t.name} vô địch</button>`).join(''):'<span class="mut">'+(split?.champ===null?'Chỉ Admin ghi kết quả.':'Đã ghi kết quả.')+'</span>';}
-async function change(fn){if(!admin||!D||busy)return notice('Chưa có quyền Admin hoặc đang ghi');busy=true;try{await runTransaction(db,async tx=>{let snap=await tx.get(main);if(!snap.exists()||!valid(snap.data().data))throw Error('Cloud chưa khởi tạo');let next=structuredClone(snap.data().data);fn(next);next.updatedAt=new Date().toISOString();tx.set(main,{data:next})});notice('✓ Đã lưu Cloud')}catch(e){console.error(e);notice('Lỗi ghi: '+e.message)}finally{busy=false}}
-async function replace(obj,empty=false){if(!admin||busy)return;busy=true;try{await runTransaction(db,async tx=>{let old=await tx.get(main);if(empty&&old.exists())throw Error('Cloud đã có dữ liệu');obj.updatedAt=new Date().toISOString();tx.set(main,{data:obj})});notice('✓ Đã cập nhật Cloud')}catch(e){console.error(e);notice('Lỗi: '+e.message)}finally{busy=false}}
-function edit(id){if(!admin)return;editing=id;let p=D.players.find(x=>x.id===id);$('title').textContent=p?'Sửa cầu thủ':'Thêm cầu thủ';$('name').value=p?.name||'';$('age').value=p?.age||'';$('base').value=p?.base??5;$('gk').checked=!!p?.gk;$('linkUid').value=p?.linkedUid||'';$('delPlayer').classList.toggle('hidden',!p);$('dialog').showModal()}
-$('form').onsubmit=async e=>{e.preventDefault();let id=editing,name=$('name').value.trim(),age=$('age').value?Number($('age').value):'',base=Number($('base').value),gk=$('gk').checked,linkedUid=$('linkUid').value.trim();if(!name||!Number.isInteger(base)||base<1||base>10||(age!==''&&(!Number.isInteger(age)||age<10||age>80)))return notice('Dữ liệu chưa hợp lệ');if(D.players.some(p=>p.id!==id&&linkedUid&&p.linkedUid===linkedUid))return notice('UID đã liên kết cầu thủ khác');await change(n=>{if(id){let p=n.players.find(p=>p.id===id);if(!p)throw Error('Không tìm thấy cầu thủ');Object.assign(p,{name,age,base,gk,linkedUid})}else{let pid='p'+(n.nextId||Date.now());n.nextId=(n.nextId||Date.now())+1;n.players.push({id:pid,name,age,base,gk,linkedUid,att:false})}});$('dialog').close()};$('cancel').onclick=()=>$('dialog').close();$('delPlayer').onclick=()=>{if(confirm('Xóa cầu thủ?'))change(n=>{n.players=n.players.filter(p=>p.id!==editing);n.split=null}).then(()=>$('dialog').close())};$('add').onclick=()=>edit(null);$('pbody').onclick=e=>{let b=e.target.closest('[data-edit]');if(b)edit(b.dataset.edit)};$('pbody').onchange=e=>{let id=e.target.dataset.att;if(id){let v=e.target.checked;change(n=>{let p=n.players.find(p=>p.id===id);if(p)p.att=v})}};$('all').onclick=()=>change(n=>n.players.forEach(p=>p.att=true));$('none').onclick=()=>change(n=>n.players.forEach(p=>p.att=false));$('search').oninput=()=>D&&render();
-$('random').onclick=()=>{let st=stats(),ps=D.players.filter(attending).map(p=>({...p,...st[p.id]})),k=$('count').value==='auto'?(ps.length<20?3:4):Number($('count').value);if(ps.length<2*k)return notice('Cần ít nhất '+(2*k)+' người');if(D.split?.champ===null&&!confirm('Đội cũ chưa ghi kết quả, chia lại?'))return;let best;for(let i=0;i<250;i++){let v=splitOnce(ps,k);if(!best||v.score<best.score)best=v}change(n=>{n.split={teams:best.teams.map((t,i)=>({idx:i,ids:t.members.map(p=>p.id)})),champ:null,at:new Date().toISOString()}})};
-$('champ').onclick=e=>{let b=e.target.closest('[data-winner]');if(!b)return;let win=Number(b.dataset.winner),date=$('date').value,at=D.split.at;if(!date)return notice('Chọn ngày');if(!confirm('Lưu đội vô địch?'))return;change(n=>{if(!n.split||n.split.champ!==null||n.split.at!==at)throw Error('Đội hình đã đổi');let results={};n.split.teams.forEach(t=>t.ids.forEach(id=>results[id]=t.idx===win?'W':'L'));n.matches.push({id:'m'+Date.now(),date,champion:COLORS[win][0],results});n.split.champ=win;n.split.date=date})};$('hbody').onclick=e=>{let t=e.target.closest('[data-delmatch]');if(t&&confirm('Xóa trận này?'))change(n=>{n.matches=n.matches.filter(m=>m.id!==t.dataset.delmatch)})};
-$('register').onchange=async e=>{if(!user||admin||!D?.players.some(p=>p.linkedUid===user.uid))return;e.target.disabled=true;try{await setDoc(doc(db,'registrations',user.uid),{att:e.target.checked,updatedAt:new Date().toISOString()});notice('✓ Đã đăng ký')}catch(err){notice('Lỗi: '+err.message)}finally{e.target.disabled=false}};
-$('copy').onclick=async()=>{let text='VISION FC\n'+viewTeams().map(t=>'\nĐỘI '+t.name+' (SM '+t.power+')\n'+t.members.map((p,i)=>(i+1)+'. '+p.name+(p.gk?' (GK)':'')).join('\n')).join('\n');try{await navigator.clipboard.writeText(text);notice('✓ Đã copy')}catch{$('copyText').value=text;$('copyDialog').showModal()}};$('copyClose').onclick=()=>$('copyDialog').close();
-$('export').onclick=()=>{if(!D)return;let a=document.createElement('a'),url=URL.createObjectURL(new Blob([JSON.stringify(D,null,2)],{type:'application/json'}));a.href=url;a.download='visionfc_'+today()+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)};$('import').onchange=async e=>{let f=e.target.files[0];e.target.value='';if(!f||!admin)return;try{let j=JSON.parse(await f.text());if(!valid(j))throw Error('File JSON không hợp lệ');if(confirm('Thay toàn bộ dữ liệu Cloud bằng file này?'))await replace(j)}catch(err){notice(err.message)}};$('seed').onclick=()=>{if(confirm('Khởi tạo dữ liệu gốc trên Cloud TRỐNG?'))replace(defaults(),true)};$('reset').onclick=()=>{if(confirm('Thay toàn bộ dữ liệu bằng dữ liệu gốc 33 VĐV, 4 giải?'))replace(defaults())};
-$('nav').onclick=e=>{let b=e.target.closest('[data-tab]');if(!b)return;document.querySelectorAll('#nav button').forEach(x=>x.classList.toggle('active',x===b));['players','split','history','data'].forEach(k=>$(k).classList.toggle('hidden',k!==b.dataset.tab))};$('login').onclick=async()=>{try{await signInWithPopup(auth,new GoogleAuthProvider())}catch(e){notice('Lỗi đăng nhập: '+e.code)}};$('logout').onclick=()=>signOut(auth);
-onAuthStateChanged(auth,u=>{stops.forEach(f=>f());stops=[];user=u;admin=!!u&&u.uid===ADMIN_UID;D=null;regs={};notice(u?'Đang tải Cloud...':'Chưa kết nối');render();if(!u)return;stops.push(onSnapshot(main,s=>{D=s.exists()&&valid(s.data().data)?s.data().data:null;notice(D?'● Đồng bộ Cloud':'Cloud trống hoặc chưa khởi tạo');render()},e=>{notice('Lỗi đọc Cloud: '+e.code);console.error(e)}));if(admin)stops.push(onSnapshot(registrations,s=>{regs={};s.forEach(x=>regs[x.id]=x.data());render()},e=>notice('Lỗi đăng ký: '+e.code)));else stops.push(onSnapshot(doc(db,'registrations',u.uid),s=>{regs={[u.uid]:s.exists()?s.data():{att:false}};render()},e=>notice('Lỗi đăng ký: '+e.code)))});
-$('date').value=today();render();
-</script></body></html>
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Vision FC">
+<meta name="theme-color" content="#142C48">
+<link rel="apple-touch-icon" href="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAALQAAAC0CAIAAACyr5FlAAAHfUlEQVR42u2dy09UVxjAZy4MyENEUXyhKC+HZ1rTWmtqjNFG24a2qY/aTXdNXHRhYtJFkyb9A1x00cQ03aqItAmaaNG0tXFlo1XkNTAgoCCovGFggGFmuqptqjn3zpNzzv39luSb4Z7v/ub7zrlP59qqww6AV2GQAkAOQA5ADkAOQA5ADkAOQA5ADkAOAOQA5ADkAOQA5ADkAOQA5ADkAOQAQA5ADkAOQA5ADkAOQA5ADtCNVNuO3HfkoPXg7J9/tWGKnDZ5BENEKqCL/nLEXQi7iaKhHElzQntLtJJjGbXQUhEd5JDECf0sUVsOabXQQxFV5VBCC9UVMTCDbdakcqiYYnVLiIEZjELtyqGHFsqVEAMzGJeqcuhqhhKjk7et6K2FEi3GwAzGq5IcdjND2lEb5IixqyGHnc2QMAMGecEP2eXADAmzYZAL/FBsKQtUDsqG1JkxMAM/ZJQDMyTPEnMOkE8Oyob8uTIwAz9oK6CCHJQNVfJmYAZ+0FZAbjkoG2rlkMoBEshB2VAuk1I8E+yb/Xu+3ve2OOaHO82nrv4W+/9ak5nRf/qkK0X0q1hYChaeOTs1v/DiL4W5OZ2nvkhoEj7/6WpDW6fdl7Ivc/5Bh2nM0codqUYctvZoZZnYDIfDcbXr4X/NoK0sZyXsHZ+8PTAk/oa8zIx3S7bFviUnqsstyNpOZ5FoQmplf3xWUx7jfynMzdm9ZbM4ZmR27kZPP2UjSXJY0byhrWthKSiO+WBHcXaaK5Yt+bS63Ok0ialv7VwKhZiWSlQ5puYXrnkfimMyXa4Py0tj6ik1VnpKBzVDuuMcVvZKLJ2lZkN++bo8cUzH87Hm4WdokSQ5rFe/6919I7Nz4pj92wvzszOj2xIrYp2TfiqazM4iUeVYCoXqW00W+imG83iVO5pxOs0/GAqHL7Z4KBgvkOvB+OcfdHy5e6dZAaj4/va9SL9577aCTTnZ4pjfex8Nz/ii3vjnvrnCM2dpK4miefhZ+/NRcczOTetL81ZH3lMqmIrKJUcUTfGChT10IsJpaXpqysdmy5yZhcUrnh7l9l9Cpx3SnZWta/GEwmETOaojk+O9sqJVK9LFMY2e7rlAgGohtRzDM76bvY/FMUVrcncVbIygp2hxyBw5rO4n651l1Yr0Q6VF4piBqelb/QPYoIAclz09MwuL4phjlW6LJ2k/qShLT00xm+h4zFoZcsjBXCDQ6OkWx6zNyjhYXGjl26wdMqenJFeOWCbS8eosm3NWvlNYII65MzjcPTah7i5M3IJF0rdD3uofGJia3rIqRxBT6y7JTnP5FkVLjOPVbsPsPGy8Dm/kZ2f6vz0d3Wfd3/34aHKatmKJcNhRZ3YkO9PlqnWXxLjoXQwGL0l2cR5yWOksVo6GiY57VuTn1WxYJ/6GJm/vhH8eDxSTwzs6fvfJU3HMgSLRSVorh8zPcchcRTmsTEtTDOexylefa3U6HaanYcfn/E3dvUigpBz1rZ2LwWB0a5Y9Wwu25uaYfH9bZyAYQgIl5Zjwzzd5TX7Zb2zeUPKqk7TWrjKnpygrh8U5wcseuFKMI5Vl4k91jY7/ZTanQQ6paeruHZ/zR9pZDpVsX52xgrIRI6mSb18gGLrU1nVy12uCmOI1uW8WbLwzOGw6EXlBKByua4mzHFwJJuOa5X+dZWV62vtlxeL4W/0Dg1Mz1Abl5bj75GnX6Lg45ljVv3fSflRemuFKpafYQg6HhWsH12VlHvjnJK3pLQizi4HGDi/7Xhc5WjosXju4Pjtr37at4sjLnm7x6TpIuBxxfOPh4NSM6ZVate6SrDTX8Wp3ipGk07CSkLg3Syrz2CfTPZqV5qp1l5heLjo07fuj7zFVQSs5Gju8s2a94Ku9b72+ab04ps5ChwLF5PAtBq50mtxXYnqfNOsUPeVwxONKz/tDzzwjY+x1DeW42ft4aNoXm16UDWnkiO9EOhQOX2yN/i74QDBU36bbTfSJW6o4lHtI7bnm6DvL9Z6+0Vk/9UBbOTwjY/eHonzyDjenaC5H1POGSf/8L16uCJRMjrg3xfo2TxTX9jW0mz+tkAmH8pVjdNZ/o6ePdQptJT57umds4k+zJyTD8sgR9+p3zftwMpI7kS60aFg2Et1TVK0cC0vBhvYui8HhsKVHScHLONdWHU7Of+J9K2qVDQdvagLkALnlSE4lpKdQOUA7OSgeauWQygHSyEHxUCh7hvYjxAzaCugiB8VDiYwZthotZtBWQH05KB6SZ8mw7cgxQ4G2gh/SZoY5B8gtB8VDzpwY5AIzFGgr+CFbHgzyQgaUmZDa2Q/Zxm6QI0at2FLWbn7IOd7k3bcSHdrf7SLzz8Agd4xOVTk09kP+ccneVrRsMarobpBTRqFD5VC9hCgnt0GW2WatKodaJUTdbqi2HJIrovokSQc5ZLNEm7W3VnIsuyKaHZLRUI7kW6LrYTqd5UioKHY4NWgXOWLUxZ5XEdhXDjCFWxMAOQA5ADkAOQA5ADkAOQA5ADkAOQCQA5ADkAOQA5ADkAOQA5ADkAOQAwA5ADkAOQA5ADkAOQA5QFX+BuC7vIlbDC7YAAAAAElFTkSuQmCC">
+<link rel="icon" href="data:image/png;base64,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">
+<title>Vision FC</title>
+<style>
+:root{--bg:#f3f6f9;--card:#fff;--text:#1b2733;--muted:#66788a;--line:#dde4ea;--pri:#087F8C;--hdr:#142C48;--danger:#c0392b}
+@media (prefers-color-scheme:dark){:root{--bg:#10171e;--card:#1a242e;--text:#e6edf3;--muted:#93a4b4;--line:#2c3a47;--pri:#20a4b3;--hdr:#0c1c2e}}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-serif;background:var(--bg);color:var(--text)}
+header{background:var(--hdr);color:#fff;padding:calc(12px + env(safe-area-inset-top)) calc(16px + env(safe-area-inset-right)) 12px calc(16px + env(safe-area-inset-left))}
+header h1{margin:0;font-size:20px}
+header small{opacity:.75}
+nav{display:flex;gap:4px;padding:8px 12px;background:var(--card);border-bottom:1px solid var(--line);position:sticky;top:0;z-index:5;overflow-x:auto}
+nav button{flex:1;border:0;background:none;color:var(--muted);padding:10px 8px;border-radius:8px;font-weight:bold;font-size:14px;cursor:pointer;white-space:nowrap}
+nav button.active{background:var(--pri);color:#fff}
+main{max-width:1100px;margin:0 auto;padding:12px calc(12px + env(safe-area-inset-right)) calc(24px + env(safe-area-inset-bottom)) calc(12px + env(safe-area-inset-left))}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px;margin-bottom:12px}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.grow{flex:1}
+.btn{border:1px solid var(--line);background:var(--card);color:var(--text);padding:10px 14px;border-radius:10px;cursor:pointer;font-size:15px;min-height:42px}
+.btn.pri{background:var(--pri);border-color:var(--pri);color:#fff;font-weight:bold}
+.btn.big{padding:12px 20px;font-size:16px}
+.btn.danger{color:var(--danger)}
+.btn.sm{padding:6px 10px;min-height:34px;font-size:13px}
+.btn:focus-visible,nav button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--pri);outline-offset:2px}
+input,select{padding:10px;border:1px solid var(--line);border-radius:10px;background:var(--card);color:var(--text);font-size:16px}
+input[type=checkbox]{width:22px;height:22px;accent-color:var(--pri)}
+table{width:100%;border-collapse:collapse;font-size:15px}
+th,td{padding:9px 6px;border-bottom:1px solid var(--line);text-align:left}
+th{color:var(--muted);font-size:12px;text-transform:uppercase;cursor:pointer;user-select:none;-webkit-user-select:none}
+td.c,th.c{text-align:center}
+.pw{display:inline-block;min-width:30px;text-align:center;padding:3px 8px;border-radius:12px;font-weight:bold;color:#000}
+.p1{background:#f4b6b6}.p2{background:#ffd8a8}.p3{background:#fff1a8}.p4{background:#c7ecb6}.p5{background:#8fd6c8}
+.gk{font-size:11px;background:#3d6ccf;color:#fff;border-radius:4px;padding:1px 5px;margin-left:5px;vertical-align:middle}
+.name{cursor:pointer}
+.muted{color:var(--muted);font-size:13px}
+.stat{font-size:15px}.stat b{font-size:20px;color:var(--pri)}
+.teams{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px}
+.team{border-radius:12px;overflow:hidden;border:1px solid var(--line);background:var(--card)}
+.team h3{margin:0;padding:10px 12px;font-size:16px}
+.team .meta{padding:6px 12px;font-size:13px;color:var(--muted);border-bottom:1px solid var(--line)}
+.team ol{margin:0;padding:8px 12px 10px 34px}
+.team li{padding:4px 0}
+.team li .pw{float:right}
+.win{outline:3px solid gold}
+.hidden{display:none!important}
+dialog{border:1px solid var(--line);border-radius:14px;background:var(--card);color:var(--text);width:min(92vw,400px);padding:16px}
+dialog::backdrop{background:rgba(0,0,0,.45)}
+dialog label{display:block;margin:10px 0 4px;font-size:13px;color:var(--muted)}
+dialog input:not([type=checkbox]){width:100%}
+.ck{display:flex!important;align-items:center;gap:8px;color:var(--text)!important;font-size:15px!important}
+textarea{width:100%;height:220px;font:inherit;font-size:14px;padding:8px;border:1px solid var(--line);border-radius:10px;background:var(--card);color:var(--text)}
+.toast{position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom));transform:translateX(-50%);background:#222;color:#fff;padding:10px 16px;border-radius:10px;opacity:0;transition:.3s;pointer-events:none;z-index:20}
+.toast.show{opacity:1}
+.legend span{margin-right:4px}
+body.ro .adm{display:none!important}
+#sync{float:right;font-size:12px;opacity:.85}
+@media (max-width:520px){.hide-m{display:none}th,td{padding:9px 4px}header h1{font-size:18px}}
+</style>
+</head>
+<body class="ro">
+<header><span id="sync" role="status">Đang kết nối...</span><h1>VISION FC</h1><small>Cầu thủ · Chia đội · Thành tích</small></header>
+<nav id="nav">
+  <button type="button" data-tab="players" class="active">Cầu thủ</button>
+  <button type="button" data-tab="split">Chia đội</button>
+  <button type="button" data-tab="history">Lịch sử</button>
+  <button type="button" data-tab="data">Dữ liệu</button>
+</nav>
+<main>
+
+<section id="tab-players">
+  <div class="card">
+    <div class="row">
+      <div class="stat">Tổng: <b id="stTotal">0</b></div>
+      <div class="stat" style="margin-left:12px">Tham dự: <b id="stAtt">0</b></div>
+      <span class="grow"></span>
+      <button type="button" class="btn pri adm" id="btnAdd">+ Thêm</button>
+    </div>
+    <div class="row" style="margin-top:10px">
+      <input id="search" class="grow" placeholder="Tìm tên..." aria-label="Tìm tên" style="min-width:140px">
+      <button type="button" class="btn adm" id="btnAll">Chọn hết</button>
+      <button type="button" class="btn adm" id="btnNone">Bỏ chọn</button>
+    </div>
+  </div>
+  <div class="card" style="padding:4px 8px">
+    <table>
+      <thead><tr>
+        <th class="c">Đi</th>
+        <th data-sort="name">Vận động viên</th>
+        <th class="c" data-sort="power">SM</th>
+        <th class="c hide-m" data-sort="age">Tuổi</th>
+        <th class="c" data-sort="wins">VĐ</th>
+        <th class="c hide-m" data-sort="played">Đã đá</th>
+        <th class="c"></th>
+      </tr></thead>
+      <tbody id="plBody"></tbody>
+    </table>
+    <p class="muted legend">SM = Sức mạnh (1–10): <span class="pw p5">9-10</span><span class="pw p4">7-8</span><span class="pw p3">5-6</span><span class="pw p2">3-4</span><span class="pw p1">1-2</span><br>VĐ = số lần vô địch. Vô địch +1, tham dự nhưng không vô địch −1, vắng giữ nguyên.</p>
+  </div>
+</section>
+
+<section id="tab-split" class="hidden">
+  <div class="card">
+    <div class="row">
+      <div class="stat">Tham dự: <b id="spAtt">0</b></div>
+      <span class="grow"></span>
+      <label for="teamCount" class="muted adm">Số đội</label>
+      <select id="teamCount" class="adm">
+        <option value="auto">Tự động</option>
+        <option value="2">2 đội</option><option value="3">3 đội</option><option value="4">4 đội</option>
+      </select>
+    </div>
+    <button type="button" class="btn pri big adm" id="btnRandom" style="width:100%;margin-top:10px">RANDOM ĐỘI</button>
+  </div>
+  <p class="muted" id="spMsg" aria-live="polite">Chọn người tham dự ở tab "Cầu thủ", rồi bấm RANDOM ĐỘI. Tự động: dưới 20 người chia 3 đội, từ 20 người chia 4 đội. Thủ môn (GK) được chia đều trước, sau đó cân bằng tổng sức mạnh.</p>
+  <div class="teams" id="teams"></div>
+  <div class="card hidden" id="resultBox" style="margin-top:12px">
+    <h3 style="margin-top:0">Kết quả</h3>
+    <div class="row">
+      <label for="matchDate">Ngày:</label><input type="date" id="matchDate">
+      <button type="button" class="btn" id="btnCopy">Copy đội hình</button>
+    </div>
+    <p class="muted adm">Chọn đội vô địch: cầu thủ đội đó +1, những người tham dự còn lại −1.</p>
+    <div class="row adm" id="champBtns"></div>
+  </div>
+</section>
+
+<section id="tab-history" class="hidden">
+  <div class="card" style="padding:4px 8px">
+    <table>
+      <thead><tr><th>Ngày</th><th class="c">Số người</th><th>Vô địch</th><th class="c"></th></tr></thead>
+      <tbody id="hiBody"></tbody>
+    </table>
+    <p class="muted adm">Xoá một trận sẽ tính lại sức mạnh của mọi cầu thủ.</p>
+  </div>
+</section>
+
+<section id="tab-data" class="hidden">
+  <div class="card">
+    <h3 style="margin-top:0">Đăng nhập admin</h3>
+    <p class="muted">Ai có link cũng xem được. Chỉ admin mới sửa được.</p>
+    <form id="loginForm" class="row">
+      <input id="email" type="email" class="grow" placeholder="Email" aria-label="Email" autocomplete="username" required>
+      <input id="pass" type="password" class="grow" placeholder="Mật khẩu" aria-label="Mật khẩu" autocomplete="current-password" required>
+      <button type="submit" class="btn pri">Đăng nhập</button>
+    </form>
+    <div class="row hidden" id="userBox"><span class="muted grow" id="userInfo"></span><button type="button" class="btn" id="btnLogout">Đăng xuất</button></div>
+    <button type="button" class="btn pri hidden" id="btnUpload" style="width:100%;margin-top:10px">Đưa dữ liệu trên máy này lên cloud (lần đầu)</button>
+  </div>
+  <div class="card">
+    <h3 style="margin-top:0">Sao lưu & chuyển dữ liệu</h3>
+    <p class="muted">Dữ liệu được đồng bộ online giữa các thiết bị. "Xuất dữ liệu" để giữ một bản sao lưu.</p>
+    <div class="row">
+      <button type="button" class="btn pri" id="btnExport">Xuất dữ liệu</button>
+      <label class="btn adm" for="fileImport">Nhập dữ liệu</label>
+      <input type="file" id="fileImport" accept=".json,application/json,text/plain" class="hidden">
+    </div>
+    <p class="muted" id="dataInfo" style="margin-top:12px"></p>
+    <hr class="adm" style="border:0;border-top:1px solid var(--line);margin:14px 0">
+    <button type="button" class="btn danger adm" id="btnReset">Khôi phục dữ liệu gốc (4 giải)</button>
+  </div>
+</section>
+</main>
+
+<dialog id="dlg">
+  <form method="dialog" id="dlgForm">
+    <h3 id="dlgTitle" style="margin:0">Thêm VĐV</h3>
+    <label for="fName">Tên</label><input id="fName" required maxlength="40" autocomplete="off">
+    <label for="fAge">Tuổi</label><input id="fAge" type="number" inputmode="numeric" min="10" max="80">
+    <label for="fBase">Sức mạnh khởi điểm (1–10)</label><input id="fBase" type="number" inputmode="numeric" min="1" max="10" value="5">
+    <label class="ck"><input type="checkbox" id="fGK"> Thủ môn (GK)</label>
+    <p class="muted" id="fNote"></p>
+    <div class="row" style="margin-top:10px">
+      <button type="button" class="btn danger" id="dlgDelete">Xoá VĐV</button>
+      <span class="grow"></span>
+      <button type="button" class="btn" id="dlgCancel">Huỷ</button>
+      <button type="submit" class="btn pri">Lưu</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="copyDlg">
+  <p style="margin-top:0">Bôi đen và copy nội dung:</p>
+  <textarea id="copyText" readonly aria-label="Đội hình"></textarea>
+  <div class="row" style="justify-content:flex-end;margin-top:10px"><button type="button" class="btn pri" id="copyClose">Đóng</button></div>
+</dialog>
+<div class="toast" id="toast" role="status"></div>
+
+<script>
+(function(){
+const KEY='visionfc_app_v1',MIN=1,MAX=10,$=id=>document.getElementById(id);
+const TEAM_DEF=[
+  {name:'XANH CHUỐI',bg:'#9BBB2F',fg:'#000'},
+  {name:'TRẮNG',bg:'#ffffff',fg:'#000'},
+  {name:'ĐỎ',bg:'#C00000',fg:'#fff'},
+  {name:'XANH DƯƠNG',bg:'#1F6FD1',fg:'#fff'}];
+
+/* ---------- Dữ liệu gốc từ Vision FC.xlsx: 4 giải (x = vô địch, - = đá không vô địch, v = vắng) ---------- */
+function defaultData(){
+  const raw=[
+  ['Truc Nguyen',28,0,'x--x'],['Huy Dang',29,0,'---x'],['Tiến Nê',30,0,'--x-'],['Hieu Pham',25,1,'---v'],
+  ['Duy Luong',28,0,'-x--'],['Hưng Trần 80kg',32,0,'---x'],['Nghia Nguyen 72kg',34,0,'-x-x'],['Duc Trinh',26,0,'----'],
+  ['Ha Nguyen',38,0,'--x-'],['Tam Tran 75kg',29,0,'----'],['Dinh Bui 70kg',27,0,'x--v'],['Binh Vo',33,1,'--xx'],
+  ['Au Dang',26,1,'-x--'],['KhanhPhan100kg',28,0,'---v'],['Khiem Nguyen',25,0,'----'],['Chủ căn tin',38,0,'----'],
+  ['Thien Dinh',28,0,'x--v'],['Thang Dinh',27,0,'---v'],['Phu Pham',28,0,'----'],['Huan Tran',26,0,'x--v'],
+  ['Khoa Nguyen',30,0,'-x-v'],['Tu Ho',24,1,'----'],['Long',41,0,'---v'],['Lân',30,0,'---v'],
+  ['Hoàng Đức',28,0,'x---'],['Tuan Le',28,0,'-x-v'],['Tuan Ngu',24,0,'x--v'],['Thinh Nguyen',40,0,'x-x-'],
+  ['Thành Nguyễn',29,0,'---v'],['Linh Pham',32,0,'---v'],['Toan Dang',28,1,'----'],['Thông',25,0,'--xv'],['Cảnh Trần',28,0,'vvvx']];
+  const dates=['2026-09-14','2026-10-12','2026-11-16','2026-12-21'];
+  const players=raw.map((r,i)=>({id:'p'+(i+1),name:r[0],age:r[1],gk:!!r[2],base:5,att:false}));
+  const matches=dates.map((d,mi)=>{const res={};raw.forEach((r,i)=>{const c=r[3][mi];if(c==='x')res['p'+(i+1)]='W';else if(c==='-')res['p'+(i+1)]='L';});return {id:'m'+(mi+1),date:d,champion:'',results:res};});
+  return {app:'visionfc',version:1,updatedAt:new Date().toISOString(),nextId:raw.length+1,players,matches,split:null};
+}
+
+let D=load(),sortKey='power',sortDir=-1;
+function valid(j){return j&&Array.isArray(j.players)&&Array.isArray(j.matches);}
+function load(){try{const s=JSON.parse(localStorage.getItem(KEY));if(valid(s))return s;}catch(e){}return defaultData();}
+function save(){try{localStorage.setItem(KEY,JSON.stringify(D));}catch(e){toast('Không lưu được trên trình duyệt này');}}
+
+/* ---------- Đồng bộ Firebase ---------- */
+const firebaseConfig={
+  apiKey:"AIzaSyCRjp0535e_ozUiP8Se2gm9KZ8FC-ZAW7I",
+  authDomain:"rvc-vision-fc.firebaseapp.com",
+  projectId:"rvc-vision-fc",
+  storageBucket:"rvc-vision-fc.firebasestorage.app",
+  messagingSenderId:"514334962377",
+  appId:"1:514334962377:web:8e3840a38f6e06b8535318"
+};
+const SDK='https://www.gstatic.com/firebasejs/13.5.1/';
+/* cloud: undefined = chưa biết, null = cloud đang trống, object = dữ liệu trên cloud */
+let fb=null,user=null,cloud,flushing=false,netErr='';
+let queue=[];try{queue=JSON.parse(localStorage.getItem(KEY+'_q'))||[];}catch(e){}
+const copy=o=>JSON.parse(JSON.stringify(o));
+const newId=p=>p+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+function saveQueue(){try{localStorage.setItem(KEY+'_q',JSON.stringify(queue));}catch(e){}}
+
+/* Mỗi thay đổi là một "thao tác", được áp lên bản mới nhất trên cloud nên 2 admin không ghi đè lẫn nhau */
+function apply(d,op){
+  if(op.t==='att')d.players.forEach(p=>{if(!op.id||p.id===op.id)p.att=op.v;});
+  else if(op.t==='add'){if(!d.players.some(p=>p.id===op.p.id))d.players.push(copy(op.p));}
+  else if(op.t==='edit'){const p=d.players.find(x=>x.id===op.id);if(p)Object.assign(p,op.v);}
+  else if(op.t==='del')d.players=d.players.filter(p=>p.id!==op.id);
+  else if(op.t==='split')d.split=copy(op.split);
+  else if(op.t==='champ'){
+    const same=d.split&&d.split.at===op.at;
+    if((same&&d.split.champ!==null)||d.matches.some(m=>m.id===op.match.id)){}
+    else{d.matches.push(copy(op.match));if(same){d.split.champ=op.idx;d.split.date=op.match.date;}}}
+  else if(op.t==='delm')d.matches=d.matches.filter(m=>m.id!==op.id);
+  else if(op.t==='replace'){const n=copy(op.data);Object.keys(d).forEach(k=>delete d[k]);Object.assign(d,n);}
+  d.updatedAt=op.time;
+  return d;
+}
+function commit(op){
+  if(!user){toast('Đăng nhập admin để sửa');renderAll();return false;}
+  op.time=new Date().toISOString();
+  apply(D,op);save();
+  if(cloud!==null){queue.push(op);saveQueue();flush();}
+  renderAll();return true;
+}
+async function flush(){
+  if(flushing||!fb||!user||!cloud)return;
+  flushing=true;clearTimeout(flush.h);
+  while(queue.length&&user){
+    try{
+      await fb.runTransaction(fb.db,async tx=>{
+        const snap=await tx.get(fb.ref);if(!snap.exists())throw new Error('empty');
+        const d=apply(JSON.parse(snap.data().json),queue[0]);
+        tx.set(fb.ref,{json:JSON.stringify(d)});});
+      queue.shift();saveQueue();netErr='';
+    }catch(e){
+      if(e.code==='permission-denied'){queue=[];saveQueue();D=copy(cloud);save();toast('Tài khoản này không có quyền sửa');renderAll();}
+      else{netErr='Chưa đồng bộ, đang thử lại';flush.h=setTimeout(flush,5000);}
+      break;
+    }
+    syncUI();
+  }
+  flushing=false;syncUI();
+}
+function syncUI(){
+  document.body.classList.toggle('ro',!user);
+  $('loginForm').classList.toggle('hidden',!!user);
+  $('userBox').classList.toggle('hidden',!user);
+  $('userInfo').textContent=user?`Admin: ${user.email}`:'';
+  $('btnUpload').classList.toggle('hidden',!(user&&cloud===null));
+  $('sync').textContent=netErr||(queue.length?'Đang lưu...':cloud===undefined?'Đang kết nối...':cloud===null?'Cloud chưa có dữ liệu':user?'Đã đồng bộ':'Chế độ xem');
+}
+function onCloud(snap){
+  if(!snap.exists()){
+    if(snap.metadata.fromCache)return;
+    cloud=null;queue=[];saveQueue();netErr='';renderAll();return;
+  }
+  let d;try{d=JSON.parse(snap.data().json);if(!valid(d))throw 0;}catch(e){netErr='Dữ liệu cloud bị lỗi';syncUI();return;}
+  if(!cloud){try{const old=localStorage.getItem(KEY);if(old&&!localStorage.getItem(KEY+'_backup'))localStorage.setItem(KEY+'_backup',old);}catch(e){}}
+  cloud=d;netErr='';
+  D=queue.reduce(apply,copy(d));save();renderAll();flush();
+}
+async function startSync(){
+  try{
+    const [A,U,F]=await Promise.all(['firebase-app.js','firebase-auth.js','firebase-firestore.js'].map(f=>import(SDK+f)));
+    const app=A.initializeApp(firebaseConfig),db=F.getFirestore(app),auth=U.getAuth(app);
+    fb={db,auth,U,F,ref:F.doc(db,'visionfc','main'),runTransaction:F.runTransaction};
+    U.onAuthStateChanged(auth,u=>{user=u;renderAll();flush();});
+    F.onSnapshot(fb.ref,{includeMetadataChanges:true},onCloud,e=>{netErr=e.code==='permission-denied'?'Chưa cấp quyền đọc (kiểm tra Rules)':'Lỗi đồng bộ';syncUI();});
+  }catch(e){netErr='Offline: không tải được Firebase';syncUI();}
+}
+$('loginForm').addEventListener('submit',async e=>{e.preventDefault();
+  if(!fb){toast('Chưa kết nối được Firebase');return;}
+  try{await fb.U.signInWithEmailAndPassword(fb.auth,$('email').value.trim(),$('pass').value);$('pass').value='';toast('Đã đăng nhập');}
+  catch(err){toast('Sai email/mật khẩu hoặc chưa kết nối được');}});
+$('btnLogout').addEventListener('click',()=>{if(queue.length&&!confirm('Còn thay đổi chưa đồng bộ. Đăng xuất?'))return;fb.U.signOut(fb.auth);});
+$('btnUpload').addEventListener('click',async()=>{
+  if(!confirm(`Đưa ${D.players.length} VĐV, ${D.matches.length} trận trên máy này lên cloud?`))return;
+  try{await fb.runTransaction(fb.db,async tx=>{if((await tx.get(fb.ref)).exists())return;tx.set(fb.ref,{json:JSON.stringify(D)});});toast('Đã đưa dữ liệu lên cloud');}
+  catch(e){toast(e.code==='permission-denied'?'Không có quyền ghi (kiểm tra UID trong Rules)':'Chưa tải lên được, thử lại');}});
+function esc(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
+function clamp(v){return Math.max(MIN,Math.min(MAX,v));}
+function toast(m){const t=$('toast');t.textContent=m;t.classList.add('show');clearTimeout(toast.h);toast.h=setTimeout(()=>t.classList.remove('show'),2300);}
+function fmt(d){const p=String(d).split('-');return p.length===3?`${p[2]}/${p[1]}/${p[0]}`:d;}
+function pClass(v){return 'p'+Math.min(5,Math.ceil(v/2));}
+function today(){const t=new Date();return t.getFullYear()+'-'+String(t.getMonth()+1).padStart(2,'0')+'-'+String(t.getDate()).padStart(2,'0');}
+
+/* ---------- Sức mạnh = khởi điểm + lịch sử các trận ---------- */
+function stats(){
+  const st={};D.players.forEach(p=>st[p.id]={power:clamp(Number(p.base)||5),wins:0,played:0});
+  [...D.matches].sort((a,b)=>a.date.localeCompare(b.date)).forEach(m=>{
+    for(const id in m.results){const s=st[id];if(!s)continue;s.played++;
+      if(m.results[id]==='W'){s.wins++;s.power=clamp(s.power+1);}else s.power=clamp(s.power-1);}});
+  return st;}
+
+/* ---------- Tab Cầu thủ ---------- */
+function renderPlayers(){
+  const st=stats(),q=$('search').value.trim().toLowerCase();
+  let list=D.players.map(p=>({...p,...st[p.id]})).filter(p=>!q||p.name.toLowerCase().includes(q));
+  list.sort((a,b)=>{const x=a[sortKey],y=b[sortKey];if(sortKey==='name')return String(x).localeCompare(String(y),'vi')*sortDir;return ((+x||0)-(+y||0))*sortDir||a.name.localeCompare(b.name,'vi');});
+  $('plBody').innerHTML=list.map(p=>`<tr>
+    <td class="c"><input type="checkbox" data-att="${esc(p.id)}" ${p.att?'checked':''} ${user?'':'disabled'} aria-label="Tham dự ${esc(p.name)}"></td>
+    <td class="name" data-edit="${esc(p.id)}">${esc(p.name)}${p.gk?'<span class="gk">GK</span>':''}</td>
+    <td class="c"><span class="pw ${pClass(p.power)}">${p.power}</span></td>
+    <td class="c hide-m">${esc(p.age||'')}</td><td class="c">${p.wins}</td><td class="c hide-m">${p.played}</td>
+    <td class="c"><button type="button" class="btn sm adm" data-edit="${esc(p.id)}">Sửa</button></td></tr>`).join('')||'<tr><td colspan="7" class="muted">Không có VĐV</td></tr>';
+  const att=D.players.filter(p=>p.att).length;
+  $('stTotal').textContent=D.players.length;$('stAtt').textContent=att;$('spAtt').textContent=att;
+}
+
+/* ---------- Chia đội ---------- */
+function shuffle(a){for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]];}return a;}
+function splitOnce(players,k){
+  const teams=Array.from({length:k},()=>({list:[],sum:0}));
+  const pick=()=>{const min=Math.min(...teams.map(t=>t.list.length));let c=teams.filter(t=>t.list.length===min);const ms=Math.min(...c.map(t=>t.sum));c=c.filter(t=>t.sum===ms);return c[Math.floor(Math.random()*c.length)];};
+  const byPow=arr=>shuffle(arr.slice()).sort((a,b)=>b.power-a.power);
+  byPow(players.filter(p=>p.gk)).forEach(p=>{const c=teams.filter(t=>!t.list.some(x=>x.gk));const t=c.length?c.sort((a,b)=>a.sum-b.sum||Math.random()-.5)[0]:pick();t.list.push(p);t.sum+=p.power;});
+  byPow(players.filter(p=>!p.gk)).forEach(p=>{const t=pick();t.list.push(p);t.sum+=p.power;});
+  for(let it=0,imp=true;imp&&it<50;it++){imp=false;
+    const s=[...teams].sort((a,b)=>b.sum-a.sum),hi=s[0],lo=s[s.length-1],gap=hi.sum-lo.sum;
+    outer:for(const a of shuffle(hi.list.slice()))for(const b of shuffle(lo.list.slice())){
+      const d=a.power-b.power;if(a.gk!==b.gk||d<=0||Math.abs(gap-2*d)>=gap)continue;
+      hi.list[hi.list.indexOf(a)]=b;lo.list[lo.list.indexOf(b)]=a;hi.sum-=d;lo.sum+=d;imp=true;break outer;}}
+  const sums=teams.map(t=>t.sum),sizes=teams.map(t=>t.list.length);
+  return {teams,score:(Math.max(...sums)-Math.min(...sums))*10+(Math.max(...sizes)-Math.min(...sizes))*100};
+}
+function doSplit(){
+  const st=stats(),att=D.players.filter(p=>p.att).map(p=>({...p,...st[p.id]}));
+  const sel=$('teamCount').value,k=sel==='auto'?(att.length<20?3:4):+sel;
+  if(att.length<k*2){$('spMsg').textContent=`Cần ít nhất ${k*2} người tham dự để chia ${k} đội (hiện có ${att.length}).`;return;}
+  if(D.split&&D.split.champ===null&&!confirm('Đội hình hiện tại chưa ghi kết quả. Random lại?'))return;
+  let c=[];for(let i=0;i<300;i++)c.push(splitOnce(att,k));
+  const best=Math.min(...c.map(x=>x.score));c=c.filter(x=>x.score<=best);
+  const r=c[Math.floor(Math.random()*c.length)];
+  commit({t:'split',split:{k,teams:r.teams.map((t,i)=>({idx:i,ids:t.list.map(p=>p.id)})),champ:null,at:new Date().toISOString()}});
+}
+function currentTeams(){
+  if(!D.split||!D.split.teams)return null;
+  const st=stats(),byId={};D.players.forEach(p=>byId[p.id]={...p,...st[p.id]});
+  return D.split.teams.map(t=>{const list=t.ids.map(id=>byId[id]).filter(Boolean).sort((a,b)=>b.gk-a.gk||b.power-a.power);
+    const ages=list.filter(p=>p.age!==''&&p.age!=null).map(p=>+p.age);
+    return {...TEAM_DEF[t.idx],idx:t.idx,list,sum:list.reduce((s,p)=>s+p.power,0),age:ages.length?ages.reduce((a,b)=>a+b,0)/ages.length:0};});
+}
+function renderSplit(){
+  const T=currentTeams(),sp=D.split;
+  if(!T){$('teams').innerHTML='';$('spMsg').textContent='Chưa có đội hình. Admin chọn người tham dự ở tab "Cầu thủ" rồi bấm RANDOM ĐỘI.';$('resultBox').classList.add('hidden');return;}
+  $('spMsg').textContent=sp.champ===null?`Đội hình random lúc ${new Date(sp.at).toLocaleString('vi-VN')}.`:`Đã ghi kết quả ngày ${fmt(sp.date)}.`;
+  $('teams').innerHTML=T.map(t=>`<div class="team ${sp.champ===t.idx?'win':''}">
+    <h3 style="background:${t.bg};color:${t.fg}">ĐỘI ${t.idx+1} - ${esc(t.name)}${sp.champ===t.idx?' 🏆':''}</h3>
+    <div class="meta">${t.list.length} người · Sức mạnh: <b>${t.sum}</b> · Tuổi TB: ${t.age.toFixed(1)}</div>
+    <ol>${t.list.map(p=>`<li>${esc(p.name)}${p.gk?'<span class="gk">GK</span>':''}<span class="pw ${pClass(p.power)}">${p.power}</span></li>`).join('')}</ol></div>`).join('');
+  $('resultBox').classList.remove('hidden');
+  $('champBtns').innerHTML=sp.champ===null
+    ?T.map(t=>`<button type="button" class="btn" style="background:${t.bg};color:${t.fg};font-weight:bold" data-champ="${t.idx}">Đội ${esc(t.name)} vô địch</button>`).join('')
+    :'<span class="muted">Đã lưu kết quả. Xem tab Lịch sử.</span>';
+}
+function recordChamp(idx){
+  const date=$('matchDate').value;if(!date){toast('Chọn ngày thi đấu trước');return;}
+  const T=currentTeams(),t=T.find(x=>x.idx===idx);
+  if(!confirm(`Ngày ${fmt(date)}: Đội ${t.name} vô địch?\n+1 cho ${t.list.length} người, −1 cho những người tham dự còn lại.`))return;
+  const res={};D.split.teams.forEach(tm=>tm.ids.forEach(id=>res[id]=tm.idx===idx?'W':'L'));
+  if(commit({t:'champ',at:D.split.at,idx,match:{id:newId('m'),date,champion:t.name,results:res}}))toast('Đã lưu kết quả');
+}
+
+/* ---------- Lịch sử ---------- */
+function renderHistory(){
+  const byId={};D.players.forEach(p=>byId[p.id]=p.name);
+  const ms=[...D.matches].sort((a,b)=>b.date.localeCompare(a.date));
+  $('hiBody').innerHTML=ms.map(m=>{const ids=Object.keys(m.results);const w=ids.filter(i=>m.results[i]==='W').map(i=>esc(byId[i]||'(đã xoá)'));
+    return `<tr><td>${fmt(m.date)}</td><td class="c">${ids.length}</td><td>${m.champion?'<b>'+esc(m.champion)+'</b>: ':''}${w.join(', ')}</td><td class="c"><button type="button" class="btn sm danger adm" data-delm="${esc(m.id)}">Xoá</button></td></tr>`;}).join('')||'<tr><td colspan="4" class="muted">Chưa có trận nào</td></tr>';
+}
+
+function renderAll(){syncUI();renderPlayers();renderSplit();renderHistory();
+  $('dataInfo').textContent=`${D.players.length} VĐV · ${D.matches.length} trận · cập nhật lần cuối: ${new Date(D.updatedAt).toLocaleString('vi-VN')}`;}
+
+/* ---------- Dialog VĐV ---------- */
+let editId=null;const dlg=$('dlg');
+function openDlg(id){if(!user)return;editId=id;const p=D.players.find(x=>x.id===id);
+  $('dlgTitle').textContent=p?'Sửa VĐV':'Thêm VĐV';
+  $('fName').value=p?p.name:'';$('fAge').value=p?(p.age||''):'';$('fBase').value=p?p.base:5;$('fGK').checked=p?p.gk:false;
+  $('fNote').textContent=p?`Sức mạnh hiện tại = khởi điểm + kết quả ${stats()[p.id].played} trận đã đá.`:'';
+  $('dlgDelete').classList.toggle('hidden',!p);
+  dlg.showModal();}
+$('dlgCancel').addEventListener('click',()=>dlg.close());
+$('dlgDelete').addEventListener('click',()=>{const p=D.players.find(x=>x.id===editId);if(p&&confirm(`Xoá VĐV "${p.name}"?`)){commit({t:'del',id:editId});dlg.close();}});
+$('dlgForm').addEventListener('submit',e=>{
+  const name=$('fName').value.trim();if(!name){e.preventDefault();return;}
+  let age=parseInt($('fAge').value,10);age=isFinite(age)?Math.max(10,Math.min(80,age)):'';
+  let base=parseInt($('fBase').value,10);base=isFinite(base)?clamp(base):5;
+  const gk=$('fGK').checked;
+  if(commit(editId?{t:'edit',id:editId,v:{name,age,base,gk}}:{t:'add',p:{id:newId('p'),name,age,base,gk,att:false}}))toast('Đã lưu');
+});
+
+/* ---------- Xuất / nhập ---------- */
+async function exportData(){
+  const name=`visionfc_${today()}.json`,txt=JSON.stringify(D);
+  const file=new File([txt],name,{type:'application/json'});
+  try{if(navigator.canShare&&navigator.canShare({files:[file]})){await navigator.share({files:[file],title:'Vision FC data'});return;}}catch(e){if(e&&e.name==='AbortError')return;}
+  const a=document.createElement('a');a.href=URL.createObjectURL(file);a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),2000);
+}
+$('fileImport').addEventListener('change',e=>{const f=e.target.files[0];if(!f)return;const r=new FileReader();
+  r.onload=()=>{try{const j=JSON.parse(r.result);if(!valid(j))throw 0;
+      if(!confirm(`Nhập dữ liệu: ${j.players.length} VĐV, ${j.matches.length} trận?\nDữ liệu hiện tại (kể cả trên cloud) sẽ bị thay thế.`))return;
+      if(commit({t:'replace',data:j}))toast('Đã nhập dữ liệu');}
+    catch(err){toast('File không hợp lệ');}finally{e.target.value='';}};
+  r.readAsText(f);});
+
+/* ---------- Sự kiện ---------- */
+$('nav').addEventListener('click',e=>{const b=e.target.closest('button[data-tab]');if(!b)return;
+  document.querySelectorAll('#nav button').forEach(x=>x.classList.toggle('active',x===b));
+  ['players','split','history','data'].forEach(t=>$('tab-'+t).classList.toggle('hidden',t!==b.dataset.tab));window.scrollTo(0,0);});
+$('plBody').addEventListener('change',e=>{const id=e.target.dataset.att;if(!id)return;commit({t:'att',id,v:e.target.checked});});
+$('plBody').addEventListener('click',e=>{const el=e.target.closest('[data-edit]');if(el)openDlg(el.dataset.edit);});
+document.querySelector('#tab-players thead').addEventListener('click',e=>{const k=e.target.dataset.sort;if(!k)return;sortDir=sortKey===k?-sortDir:(k==='name'?1:-1);sortKey=k;renderPlayers();});
+$('search').addEventListener('input',renderPlayers);
+$('btnAll').addEventListener('click',()=>{commit({t:'att',v:true});});
+$('btnNone').addEventListener('click',()=>{commit({t:'att',v:false});});
+$('btnAdd').addEventListener('click',()=>openDlg(null));
+$('btnRandom').addEventListener('click',doSplit);
+$('champBtns').addEventListener('click',e=>{const b=e.target.closest('[data-champ]');if(b)recordChamp(+b.dataset.champ);});
+$('hiBody').addEventListener('click',e=>{const b=e.target.closest('[data-delm]');if(!b)return;if(confirm('Xoá trận này? Sức mạnh sẽ được tính lại.'))commit({t:'delm',id:b.dataset.delm});});
+$('btnCopy').addEventListener('click',()=>{const T=currentTeams();if(!T)return;const d=D.split.date||$('matchDate').value;
+  const txt=`VISION FC - ${d?fmt(d):''}\n`+T.map(t=>`\nĐỘI ${t.name} (${t.list.length} người, SM ${t.sum})\n`+t.list.map((p,i)=>`${i+1}. ${p.name}${p.gk?' (GK)':''}`).join('\n')).join('\n');
+  const fb=()=>{$('copyText').value=txt;$('copyDlg').showModal();$('copyText').select();};
+  try{navigator.clipboard.writeText(txt).then(()=>toast('Đã copy đội hình'),fb);}catch(e){fb();}});
+$('copyClose').addEventListener('click',()=>$('copyDlg').close());
+$('btnExport').addEventListener('click',exportData);
+$('btnReset').addEventListener('click',()=>{if(confirm('Khôi phục dữ liệu gốc (33 VĐV, 4 giải)? Mọi thay đổi (kể cả trên cloud) sẽ mất.')){if(commit({t:'replace',data:defaultData()}))toast('Đã khôi phục');}});
+
+$('matchDate').value=today();
+renderAll();
+startSync();
+})();
+</script>
+</body>
+</html>
