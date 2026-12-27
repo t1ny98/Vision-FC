@@ -53,6 +53,11 @@ td.c,th.c{text-align:center}
 .team li{padding:4px 0}
 .team li .pw{float:right}
 .win{outline:3px solid gold}
+.team.ed li{cursor:pointer;border-radius:6px;line-height:30px}
+.team.ed li::after{content:"";display:block;clear:both}
+.team.ed li.sel{background:var(--pri);color:#fff}
+.team.ed li .x{float:right;margin-left:8px;border:1px solid var(--line);background:var(--card);color:var(--danger);border-radius:8px;width:34px;height:30px;cursor:pointer}
+.team .tools{display:flex;flex-direction:column;gap:6px;padding:0 12px 12px}
 .hidden{display:none!important}
 dialog{border:1px solid var(--line);border-radius:14px;background:var(--card);color:var(--text);width:min(92vw,400px);padding:16px}
 dialog::backdrop{background:rgba(0,0,0,.45)}
@@ -123,6 +128,12 @@ body.ro .adm{display:none!important}
     <button type="button" class="btn pri big adm" id="btnRandom" style="width:100%;margin-top:10px">RANDOM ĐỘI</button>
   </div>
   <p class="muted" id="spMsg" aria-live="polite">Chọn người tham dự ở tab "Cầu thủ", rồi bấm RANDOM ĐỘI. Tự động: dưới 20 người chia 3 đội, từ 20 người chia 4 đội. Thủ môn (GK) được chia đều trước, sau đó cân bằng tổng sức mạnh.</p>
+  <div class="card adm hidden" id="editBar">
+    <div class="row">
+      <button type="button" class="btn" id="btnEdit">Sửa đội hình</button>
+      <span class="muted grow" id="editInfo" aria-live="polite"></span>
+    </div>
+  </div>
   <div class="teams" id="teams"></div>
   <div class="card hidden" id="resultBox" style="margin-top:12px">
     <h3 style="margin-top:0">Kết quả</h3>
@@ -250,6 +261,21 @@ function apply(d,op){
   else if(op.t==='edit'){const p=d.players.find(x=>x.id===op.id);if(p)Object.assign(p,op.v);}
   else if(op.t==='del')d.players=d.players.filter(p=>p.id!==op.id);
   else if(op.t==='split')d.split=copy(op.split);
+  else if(op.t==='move'||op.t==='swap'){
+    /* chỉ sửa đúng đội hình đang xem và chưa ghi kết quả */
+    const sp=d.split;
+    if(sp&&sp.at===op.at&&sp.champ===null){
+      const of=id=>sp.teams.find(t=>t.ids.includes(id));
+      if(op.t==='move'){
+        sp.teams.forEach(t=>t.ids=t.ids.filter(i=>i!==op.id));
+        const to=sp.teams.find(t=>t.idx===op.to);if(to)to.ids.push(op.id);
+        const p=d.players.find(x=>x.id===op.id);if(p)p.att=!!to;
+      }else{
+        const A=of(op.a),B=of(op.b);
+        if(A&&B&&A!==B){A.ids[A.ids.indexOf(op.a)]=op.b;B.ids[B.ids.indexOf(op.b)]=op.a;}
+      }
+      sp.edited=op.time;
+    }}
   else if(op.t==='champ'){
     const same=d.split&&d.split.at===op.at;
     if((same&&d.split.champ!==null)||d.matches.some(m=>m.id===op.match.id)){}
@@ -384,22 +410,53 @@ function currentTeams(){
     const ages=list.filter(p=>p.age!==''&&p.age!=null).map(p=>+p.age);
     return {...TEAM_DEF[t.idx],idx:t.idx,list,sum:list.reduce((s,p)=>s+p.power,0),age:ages.length?ages.reduce((a,b)=>a+b,0)/ages.length:0};});
 }
+let editing=null,sel=null; /* editing = mã đội hình đang sửa, sel = VĐV đang chọn */
 function renderSplit(){
   const T=currentTeams(),sp=D.split;
-  if(!T){$('teams').innerHTML='';$('spMsg').textContent='Chưa có đội hình. Admin chọn người tham dự ở tab "Cầu thủ" rồi bấm RANDOM ĐỘI.';$('resultBox').classList.add('hidden');return;}
-  $('spMsg').textContent=sp.champ===null?`Đội hình random lúc ${new Date(sp.at).toLocaleString('vi-VN')}.`:`Đã ghi kết quả ngày ${fmt(sp.date)}.`;
-  $('teams').innerHTML=T.map(t=>`<div class="team ${sp.champ===t.idx?'win':''}">
+  if(!T){editing=sel=null;$('editBar').classList.add('hidden');$('teams').innerHTML='';$('spMsg').textContent='Chưa có đội hình. Admin chọn người tham dự ở tab "Cầu thủ" rồi bấm RANDOM ĐỘI.';$('resultBox').classList.add('hidden');return;}
+  const open=!!user&&sp.champ===null,ed=open&&editing===sp.at;
+  if(!ed)editing=sel=null;
+  if(sel&&!T.some(t=>t.list.some(p=>p.id===sel)))sel=null;
+  const selP=D.players.find(p=>p.id===sel),sums=T.map(t=>t.sum);
+  $('spMsg').textContent=sp.champ===null?`Đội hình random lúc ${new Date(sp.at).toLocaleString('vi-VN')}${sp.edited?' (đã chỉnh tay)':''}.`:`Đã ghi kết quả ngày ${fmt(sp.date)}.`;
+  $('editBar').classList.toggle('hidden',!open);
+  $('btnEdit').textContent=ed?'Xong':'Sửa đội hình';
+  $('btnEdit').classList.toggle('pri',ed);
+  $('editInfo').textContent=!ed?'':(selP?`Đang chọn ${selP.name}: bấm người đội khác để đổi chỗ, hoặc "Chuyển vào đội này".`:'Bấm ✕ để bỏ người, bấm tên để đổi chỗ/chuyển đội.')+` Chênh lệch SM: ${Math.max(...sums)-Math.min(...sums)}.`;
+  const inTeam=new Set(sp.teams.flatMap(t=>t.ids)),st=stats();
+  const out=D.players.filter(p=>!inTeam.has(p.id)).sort((a,b)=>a.name.localeCompare(b.name,'vi'));
+  const opts=out.map(p=>`<option value="${esc(p.id)}">${esc(p.name)}${p.gk?' (GK)':''} - SM ${st[p.id].power}</option>`).join('');
+  $('teams').innerHTML=T.map(t=>`<div class="team ${ed?'ed':''} ${sp.champ===t.idx?'win':''}">
     <h3 style="background:${t.bg};color:${t.fg}">ĐỘI ${t.idx+1} - ${esc(t.name)}${sp.champ===t.idx?' 🏆':''}</h3>
     <div class="meta">${t.list.length} người · Sức mạnh: <b>${t.sum}</b> · Tuổi TB: ${t.age.toFixed(1)}</div>
-    <ol>${t.list.map(p=>`<li>${esc(p.name)}${p.gk?'<span class="gk">GK</span>':''}<span class="pw ${pClass(p.power)}">${p.power}</span></li>`).join('')}</ol></div>`).join('');
+    <ol>${t.list.map(p=>`<li ${ed?`data-pick="${esc(p.id)}" tabindex="0" class="${p.id===sel?'sel':''}"`:''}>${esc(p.name)}${p.gk?'<span class="gk">GK</span>':''}${ed?`<button type="button" class="x" data-out="${esc(p.id)}" aria-label="Bỏ ${esc(p.name)} khỏi đội">✕</button>`:''}<span class="pw ${pClass(p.power)}">${p.power}</span></li>`).join('')}</ol>${ed?`<div class="tools">
+      ${sel&&!t.list.some(p=>p.id===sel)?`<button type="button" class="btn pri" data-to="${t.idx}">Chuyển vào đội này</button>`:''}
+      <select data-add="${t.idx}" aria-label="Thêm người vào đội ${esc(t.name)}"><option value="">+ Thêm người...</option>${opts}</select></div>`:''}</div>`).join('');
   $('resultBox').classList.remove('hidden');
-  $('champBtns').innerHTML=sp.champ===null
-    ?T.map(t=>`<button type="button" class="btn" style="background:${t.bg};color:${t.fg};font-weight:bold" data-champ="${t.idx}">Đội ${esc(t.name)} vô địch</button>`).join('')
-    :'<span class="muted">Đã lưu kết quả. Xem tab Lịch sử.</span>';
+  $('champBtns').innerHTML=sp.champ!==null?'<span class="muted">Đã lưu kết quả. Xem tab Lịch sử.</span>'
+    :ed?'<span class="muted">Bấm "Xong" để ghi kết quả.</span>'
+    :T.map(t=>`<button type="button" class="btn" style="background:${t.bg};color:${t.fg};font-weight:bold" data-champ="${t.idx}">Đội ${esc(t.name)} vô địch</button>`).join('');
 }
+function teamOf(id){return D.split.teams.find(t=>t.ids.includes(id));}
+function pick(id){
+  if(sel&&sel!==id&&teamOf(sel)!==teamOf(id)){const a=sel;sel=null;commit({t:'swap',at:D.split.at,a,b:id});return;}
+  sel=sel===id?null:id;renderSplit();
+}
+$('btnEdit').addEventListener('click',()=>{editing=editing?null:D.split.at;sel=null;renderSplit();});
+$('teams').addEventListener('click',e=>{
+  if(!editing)return;
+  const out=e.target.closest('[data-out]'),to=e.target.closest('[data-to]'),li=e.target.closest('[data-pick]');
+  if(out){const id=out.dataset.out,p=D.players.find(x=>x.id===id);
+    if(confirm(`Bỏ ${p.name} khỏi đội hình? (tính là vắng, không bị trừ điểm)`))commit({t:'move',at:D.split.at,id,to:-1});}
+  else if(to){const id=sel;sel=null;commit({t:'move',at:D.split.at,id,to:+to.dataset.to});}
+  else if(li)pick(li.dataset.pick);
+});
+$('teams').addEventListener('keydown',e=>{if(editing&&(e.key==='Enter'||e.key===' ')&&e.target.matches('[data-pick]')){e.preventDefault();pick(e.target.dataset.pick);}});
+$('teams').addEventListener('change',e=>{const to=e.target.dataset.add,id=e.target.value;if(to===undefined||!id)return;commit({t:'move',at:D.split.at,id,to:+to});});
 function recordChamp(idx){
   const date=$('matchDate').value;if(!date){toast('Chọn ngày thi đấu trước');return;}
   const T=currentTeams(),t=T.find(x=>x.idx===idx);
+  if(!t.list.length){toast('Đội này không có người');return;}
   if(!confirm(`Ngày ${fmt(date)}: Đội ${t.name} vô địch?\n+1 cho ${t.list.length} người, −1 cho những người tham dự còn lại.`))return;
   const res={};D.split.teams.forEach(tm=>tm.ids.forEach(id=>res[id]=tm.idx===idx?'W':'L'));
   if(commit({t:'champ',at:D.split.at,idx,match:{id:newId('m'),date,champion:t.name,results:res}}))toast('Đã lưu kết quả');
