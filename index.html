@@ -43,6 +43,8 @@ td.c,th.c{text-align:center}
 .p1{background:#f4b6b6}.p2{background:#ffd8a8}.p3{background:#fff1a8}.p4{background:#c7ecb6}.p5{background:#8fd6c8}
 .gk{font-size:11px;background:#3d6ccf;color:#fff;border-radius:4px;padding:1px 5px;margin-left:5px;vertical-align:middle}
 .name{cursor:pointer}
+.av{display:inline-block;width:30px;height:30px;border-radius:50%;object-fit:cover;vertical-align:middle;margin-right:7px;background:var(--line);color:var(--text);text-align:center;line-height:30px;font-size:13px;font-weight:bold}
+.av.lg{width:72px;height:72px;line-height:72px;font-size:26px;margin:0}
 .muted{color:var(--muted);font-size:13px}
 .stat{font-size:15px}.stat b{font-size:20px;color:var(--pri)}
 .teams{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px}
@@ -50,11 +52,11 @@ td.c,th.c{text-align:center}
 .team h3{margin:0;padding:10px 12px;font-size:16px}
 .team .meta{padding:6px 12px;font-size:13px;color:var(--muted);border-bottom:1px solid var(--line)}
 .team ol{margin:0;padding:8px 12px 10px 34px}
-.team li{padding:4px 0}
-.team li .pw{float:right}
+.team li{padding:4px 0;line-height:30px}
+.team li .pw{float:right;line-height:18px;margin-top:3px}
+.team li::after{content:"";display:block;clear:both}
 .win{outline:3px solid gold}
-.team.ed li{cursor:pointer;border-radius:6px;line-height:30px}
-.team.ed li::after{content:"";display:block;clear:both}
+.team.ed li{cursor:pointer;border-radius:6px}
 .team.ed li.sel{background:var(--pri);color:#fff}
 .team.ed li .x{float:right;margin-left:8px;border:1px solid var(--line);background:var(--card);color:var(--danger);border-radius:8px;width:34px;height:30px;cursor:pointer}
 .team .tools{display:flex;flex-direction:column;gap:6px;padding:0 12px 12px}
@@ -185,6 +187,12 @@ body.ro .adm{display:none!important}
 <dialog id="dlg">
   <form method="dialog" id="dlgForm">
     <h3 id="dlgTitle" style="margin:0">Thêm VĐV</h3>
+    <div class="row" style="margin-top:12px">
+      <span id="fAvView"></span>
+      <label class="btn sm" for="fAv" style="margin:0;color:var(--text);line-height:20px">Chọn ảnh</label>
+      <input type="file" id="fAv" accept="image/*" class="hidden">
+      <button type="button" class="btn sm danger" id="fAvDel">Xoá ảnh</button>
+    </div>
     <label for="fName">Tên</label><input id="fName" required maxlength="40" autocomplete="off">
     <label for="fAge">Tuổi</label><input id="fAge" type="number" inputmode="numeric" min="10" max="80">
     <label for="fBase">Sức mạnh khởi điểm (1–10)</label><input id="fBase" type="number" inputmode="numeric" min="1" max="10" value="5">
@@ -362,6 +370,21 @@ function stats(){
       if(m.results[id]==='W'){s.wins++;s.power=clamp(s.power+1);}else s.power=clamp(s.power-1);}});
   return st;}
 
+/* ---------- Avatar ---------- */
+function avatar(p,cls=''){
+  if(/^data:image\//.test(p.av||''))return `<img class="av ${cls}" src="${esc(p.av)}" alt="">`;
+  const w=String(p.name||'').trim().split(/\s+/);
+  return `<span class="av ${cls}" aria-hidden="true">${esc((w[0]||'?').charAt(0).toUpperCase())}</span>`;
+}
+/* cắt vuông ở giữa, thu về 96px để cả đội vẫn nằm gọn trong một tài liệu Firestore */
+function shrink(file){return new Promise((ok,fail)=>{
+  const url=URL.createObjectURL(file),img=new Image();
+  img.onload=()=>{const c=document.createElement('canvas'),n=Math.min(img.width,img.height);c.width=c.height=96;
+    const g=c.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,96,96);
+    g.drawImage(img,(img.width-n)/2,(img.height-n)/2,n,n,0,0,96,96);URL.revokeObjectURL(url);ok(c.toDataURL('image/jpeg',0.8));};
+  img.onerror=()=>{URL.revokeObjectURL(url);fail();};
+  img.src=url;});}
+
 /* ---------- Tab Cầu thủ ---------- */
 function renderPlayers(){
   const st=stats(),q=$('search').value.trim().toLowerCase();
@@ -369,7 +392,7 @@ function renderPlayers(){
   list.sort((a,b)=>{const x=a[sortKey],y=b[sortKey];if(sortKey==='name')return String(x).localeCompare(String(y),'vi')*sortDir;return ((+x||0)-(+y||0))*sortDir||a.name.localeCompare(b.name,'vi');});
   $('plBody').innerHTML=list.map(p=>`<tr>
     <td class="c"><input type="checkbox" data-att="${esc(p.id)}" ${p.att?'checked':''} ${user?'':'disabled'} aria-label="Tham dự ${esc(p.name)}"></td>
-    <td class="name" data-edit="${esc(p.id)}">${esc(p.name)}${p.gk?'<span class="gk">GK</span>':''}</td>
+    <td class="name" data-edit="${esc(p.id)}">${avatar(p)}${esc(p.name)}${p.gk?'<span class="gk">GK</span>':''}</td>
     <td class="c"><span class="pw ${pClass(p.power)}">${p.power}</span></td>
     <td class="c hide-m">${esc(p.age||'')}</td><td class="c">${p.wins}</td><td class="c hide-m">${p.played}</td>
     <td class="c"><button type="button" class="btn sm adm" data-edit="${esc(p.id)}">Sửa</button></td></tr>`).join('')||'<tr><td colspan="7" class="muted">Không có VĐV</td></tr>';
@@ -429,7 +452,7 @@ function renderSplit(){
   $('teams').innerHTML=T.map(t=>`<div class="team ${ed?'ed':''} ${sp.champ===t.idx?'win':''}">
     <h3 style="background:${t.bg};color:${t.fg}">ĐỘI ${t.idx+1} - ${esc(t.name)}${sp.champ===t.idx?' 🏆':''}</h3>
     <div class="meta">${t.list.length} người · Sức mạnh: <b>${t.sum}</b> · Tuổi TB: ${t.age.toFixed(1)}</div>
-    <ol>${t.list.map(p=>`<li ${ed?`data-pick="${esc(p.id)}" tabindex="0" class="${p.id===sel?'sel':''}"`:''}>${esc(p.name)}${p.gk?'<span class="gk">GK</span>':''}${ed?`<button type="button" class="x" data-out="${esc(p.id)}" aria-label="Bỏ ${esc(p.name)} khỏi đội">✕</button>`:''}<span class="pw ${pClass(p.power)}">${p.power}</span></li>`).join('')}</ol>${ed?`<div class="tools">
+    <ol>${t.list.map(p=>`<li ${ed?`data-pick="${esc(p.id)}" tabindex="0" class="${p.id===sel?'sel':''}"`:''}>${avatar(p)}${esc(p.name)}${p.gk?'<span class="gk">GK</span>':''}${ed?`<button type="button" class="x" data-out="${esc(p.id)}" aria-label="Bỏ ${esc(p.name)} khỏi đội">✕</button>`:''}<span class="pw ${pClass(p.power)}">${p.power}</span></li>`).join('')}</ol>${ed?`<div class="tools">
       ${sel&&!t.list.some(p=>p.id===sel)?`<button type="button" class="btn pri" data-to="${t.idx}">Chuyển vào đội này</button>`:''}
       <select data-add="${t.idx}" aria-label="Thêm người vào đội ${esc(t.name)}"><option value="">+ Thêm người...</option>${opts}</select></div>`:''}</div>`).join('');
   $('resultBox').classList.remove('hidden');
@@ -474,12 +497,18 @@ function renderAll(){syncUI();renderPlayers();renderSplit();renderHistory();
   $('dataInfo').textContent=`${D.players.length} VĐV · ${D.matches.length} trận · cập nhật lần cuối: ${new Date(D.updatedAt).toLocaleString('vi-VN')}`;}
 
 /* ---------- Dialog VĐV ---------- */
-let editId=null;const dlg=$('dlg');
+let editId=null,avNew;const dlg=$('dlg'); /* avNew: undefined = giữ ảnh cũ, '' = xoá */
+function showAv(){const p=D.players.find(x=>x.id===editId),av=avNew!==undefined?avNew:(p&&p.av)||'';
+  $('fAvView').innerHTML=avatar({name:$('fName').value,av},'lg');$('fAvDel').classList.toggle('hidden',!av);}
+$('fAv').addEventListener('change',async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;
+  try{avNew=await shrink(f);showAv();}catch(err){toast('Không đọc được ảnh này');}});
+$('fAvDel').addEventListener('click',()=>{avNew='';showAv();});
 function openDlg(id){if(!user)return;editId=id;const p=D.players.find(x=>x.id===id);
   $('dlgTitle').textContent=p?'Sửa VĐV':'Thêm VĐV';
   $('fName').value=p?p.name:'';$('fAge').value=p?(p.age||''):'';$('fBase').value=p?p.base:5;$('fGK').checked=p?p.gk:false;
   $('fNote').textContent=p?`Sức mạnh hiện tại = khởi điểm + kết quả ${stats()[p.id].played} trận đã đá.`:'';
   $('dlgDelete').classList.toggle('hidden',!p);
+  avNew=undefined;showAv();
   dlg.showModal();}
 $('dlgCancel').addEventListener('click',()=>dlg.close());
 $('dlgDelete').addEventListener('click',()=>{const p=D.players.find(x=>x.id===editId);if(p&&confirm(`Xoá VĐV "${p.name}"?`)){commit({t:'del',id:editId});dlg.close();}});
@@ -488,7 +517,8 @@ $('dlgForm').addEventListener('submit',e=>{
   let age=parseInt($('fAge').value,10);age=isFinite(age)?Math.max(10,Math.min(80,age)):'';
   let base=parseInt($('fBase').value,10);base=isFinite(base)?clamp(base):5;
   const gk=$('fGK').checked;
-  if(commit(editId?{t:'edit',id:editId,v:{name,age,base,gk}}:{t:'add',p:{id:newId('p'),name,age,base,gk,att:false}}))toast('Đã lưu');
+  const av=avNew===undefined?{}:{av:avNew};
+  if(commit(editId?{t:'edit',id:editId,v:{name,age,base,gk,...av}}:{t:'add',p:{id:newId('p'),name,age,base,gk,att:false,...av}}))toast('Đã lưu');
 });
 
 /* ---------- Xuất / nhập ---------- */
@@ -525,7 +555,7 @@ $('btnCopy').addEventListener('click',()=>{const T=currentTeams();if(!T)return;c
   try{navigator.clipboard.writeText(txt).then(()=>toast('Đã copy đội hình'),fb);}catch(e){fb();}});
 $('copyClose').addEventListener('click',()=>$('copyDlg').close());
 $('btnExport').addEventListener('click',exportData);
-$('btnReset').addEventListener('click',()=>{if(confirm('Khôi phục dữ liệu gốc (33 VĐV, 4 giải)? Mọi thay đổi (kể cả trên cloud) sẽ mất.')){if(commit({t:'replace',data:defaultData()}))toast('Đã khôi phục');}});
+$('btnReset').addEventListener('click',()=>{if(confirm('Khôi phục dữ liệu gốc (33 VĐV, 4 giải)? Mọi thay đổi (kể cả trên cloud) sẽ mất.')){const n=defaultData();n.players.forEach(p=>{const o=D.players.find(x=>x.id===p.id&&x.name===p.name);if(o&&o.av)p.av=o.av;});if(commit({t:'replace',data:n}))toast('Đã khôi phục');}});
 
 $('matchDate').value=today();
 renderAll();
