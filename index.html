@@ -70,6 +70,19 @@ textarea{width:100%;height:220px;font:inherit;font-size:14px;padding:8px;border:
 .toast{position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom));transform:translateX(-50%);background:#222;color:#fff;padding:10px 16px;border-radius:10px;opacity:0;transition:.3s;pointer-events:none;z-index:20}
 .toast.show{opacity:1}
 .legend span{margin-right:4px}
+.game{display:grid;grid-template-columns:1fr auto 1fr;gap:4px 8px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line)}
+.game .gh{grid-column:1/-1;display:flex;justify-content:space-between;align-items:center;min-height:34px}
+.game .tr,.gscore .tr{text-align:right}
+.chip{display:inline-block;padding:3px 8px;border-radius:6px;font-weight:bold;font-size:13px;border:1px solid var(--line)}
+.score{font-size:20px;font-weight:bold;min-width:56px;text-align:center}
+.sc{font-size:12px;color:var(--muted);align-self:start}
+.gscore{display:grid;grid-template-columns:1fr auto 1fr;gap:8px;align-items:center;margin:12px 0}
+.gcols{display:grid;grid-template-columns:1fr 1fr;gap:8px;align-items:start}
+.gcols>div{display:flex;flex-direction:column;gap:6px;min-width:0}
+.gcols .btn{text-align:left;overflow-wrap:anywhere}
+.goal{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:4px 0;border-bottom:1px solid var(--line)}
+#table th{cursor:default}
+#table th,#table td{padding:7px 3px}
 body.ro .adm{display:none!important}
 #sync{float:right;font-size:12px;opacity:.85}
 @media (max-width:520px){.hide-m{display:none}th,td{padding:9px 4px}header h1{font-size:18px}}
@@ -107,12 +120,13 @@ body.ro .adm{display:none!important}
         <th class="c" data-sort="power">SM</th>
         <th class="c hide-m" data-sort="age">Tuổi</th>
         <th class="c" data-sort="wins">VĐ</th>
+        <th class="c" data-sort="goals">BT</th>
         <th class="c hide-m" data-sort="played">Đã đá</th>
         <th class="c"></th>
       </tr></thead>
       <tbody id="plBody"></tbody>
     </table>
-    <p class="muted legend">SM = Sức mạnh (1–10): <span class="pw p5">9-10</span><span class="pw p4">7-8</span><span class="pw p3">5-6</span><span class="pw p2">3-4</span><span class="pw p1">1-2</span><br>VĐ = số lần vô địch. Vô địch +1, tham dự nhưng không vô địch −1, vắng giữ nguyên.</p>
+    <p class="muted legend">SM = Sức mạnh (1–10): <span class="pw p5">9-10</span><span class="pw p4">7-8</span><span class="pw p3">5-6</span><span class="pw p2">3-4</span><span class="pw p1">1-2</span><br>VĐ = số lần vô địch. Vô địch +1, tham dự nhưng không vô địch −1, vắng giữ nguyên.<br>BT = tổng số bàn thắng.</p>
   </div>
 </section>
 
@@ -137,6 +151,20 @@ body.ro .adm{display:none!important}
     </div>
   </div>
   <div class="teams" id="teams"></div>
+  <div class="card hidden" id="schedBox" style="margin-top:12px">
+    <h3 style="margin-top:0">Lịch thi đấu</h3>
+    <div class="row adm" id="schedSetup">
+      <label for="gameMin" class="muted">Phút/trận</label>
+      <input type="number" id="gameMin" min="1" max="90" value="10" inputmode="numeric" style="width:80px">
+      <select id="legs" aria-label="Số lượt"><option value="2">2 lượt</option><option value="1">1 lượt</option></select>
+      <button type="button" class="btn pri grow" id="btnSched">Chia lịch thi đấu</button>
+    </div>
+    <p class="muted" id="schedNote"></p>
+    <div id="games"></div>
+    <div id="table"></div>
+    <div id="tie"></div>
+    <button type="button" class="btn sm danger adm" id="btnDelSched" style="margin-top:10px">Xoá lịch</button>
+  </div>
   <div class="card hidden" id="resultBox" style="margin-top:12px">
     <h3 style="margin-top:0">Kết quả</h3>
     <div class="row">
@@ -212,6 +240,7 @@ body.ro .adm{display:none!important}
   <textarea id="copyText" readonly aria-label="Đội hình"></textarea>
   <div class="row" style="justify-content:flex-end;margin-top:10px"><button type="button" class="btn pri" id="copyClose">Đóng</button></div>
 </dialog>
+<dialog id="gameDlg" aria-label="Kết quả trận đấu"><div id="gBody"></div></dialog>
 <div class="toast" id="toast" role="status"></div>
 
 <script>
@@ -283,11 +312,17 @@ function apply(d,op){
         if(A&&B&&A!==B){A.ids[A.ids.indexOf(op.a)]=op.b;B.ids[B.ids.indexOf(op.b)]=op.a;}
       }
       sp.edited=op.time;
+      /* 3 đội chưa đá trận nào: xếp lại thứ tự theo quân số/sức mạnh mới */
+      if(sp.schedule&&sp.teams.length===3&&!started(sp.schedule))sp.schedule.games=toGames(order3(d));
     }}
+  else if(['sched','goal','ungoal','done','draw'].includes(op.t)){
+    const sp=d.split;
+    if(sp&&sp.at===op.at&&sp.champ===null)applySched(sp,op);}
   else if(op.t==='champ'){
     const same=d.split&&d.split.at===op.at;
     if((same&&d.split.champ!==null)||d.matches.some(m=>m.id===op.match.id)){}
-    else{d.matches.push(copy(op.match));if(same){d.split.champ=op.idx;d.split.date=op.match.date;}}}
+    else{const m=copy(op.match);d.matches.push(m);if(same){d.split.champ=op.idx;d.split.date=op.match.date;
+      if(d.split.schedule)m.games=copy(gamesOf(d.split.schedule).filter(g=>g.done||g.goals.length));}}}
   else if(op.t==='delm')d.matches=d.matches.filter(m=>m.id!==op.id);
   else if(op.t==='replace'){const n=copy(op.data);Object.keys(d).forEach(k=>delete d[k]);Object.assign(d,n);}
   d.updatedAt=op.time;
@@ -363,12 +398,116 @@ function pClass(v){return 'p'+Math.min(5,Math.ceil(v/2));}
 function today(){const t=new Date();return t.getFullYear()+'-'+String(t.getMonth()+1).padStart(2,'0')+'-'+String(t.getDate()).padStart(2,'0');}
 
 /* ---------- Sức mạnh = khởi điểm + lịch sử các trận ---------- */
-function stats(){
-  const st={};D.players.forEach(p=>st[p.id]={power:clamp(Number(p.base)||5),wins:0,played:0});
-  [...D.matches].sort((a,b)=>a.date.localeCompare(b.date)).forEach(m=>{
+function stats(d=D){
+  const st={};d.players.forEach(p=>st[p.id]={power:clamp(Number(p.base)||5),wins:0,played:0,goals:0});
+  const addGoals=games=>games.forEach(g=>g.goals.forEach(x=>{if(st[x.pid])st[x.pid].goals++;}));
+  [...d.matches].sort((a,b)=>a.date.localeCompare(b.date)).forEach(m=>{
     for(const id in m.results){const s=st[id];if(!s)continue;s.played++;
-      if(m.results[id]==='W'){s.wins++;s.power=clamp(s.power+1);}else s.power=clamp(s.power-1);}});
+      if(m.results[id]==='W'){s.wins++;s.power=clamp(s.power+1);}else s.power=clamp(s.power-1);}
+    addGoals(m.games||[]);});
+  /* bàn thắng của buổi đang đá (chưa lưu vô địch) cũng tính ngay */
+  if(d.split&&d.split.champ===null&&d.split.schedule)addGoals(gamesOf(d.split.schedule));
   return st;}
+
+/* ---------- Luật lịch thi đấu ---------- */
+function gamesOf(s){return s.final?[...s.games,s.final]:s.games;}
+function started(s){return gamesOf(s).some(g=>g.done||g.goals.length);}
+function goalsFor(g,idx){return g.goals.filter(x=>x.side===idx).length;}
+function groupDone(s){return s.games.every(g=>g.done);}
+function toGames(pairs){return pairs.map(([a,b],i)=>({id:'g'+(i+1),a,b,goals:[],done:false}));}
+/* 3 đội A>B>C (đông người hơn, bằng thì mạnh hơn). Lượt đá 2 trận liên tiếp lần lượt: A, B, C, A, B */
+function order3(d){
+  const st=stats(d);
+  const [A,B,C]=d.split.teams.map(t=>{const ids=t.ids.filter(i=>st[i]);return {idx:t.idx,n:ids.length,sum:ids.reduce((s,i)=>s+st[i].power,0)};})
+    .sort((a,b)=>b.n-a.n||b.sum-a.sum||a.idx-b.idx).map(t=>t.idx);
+  return [[A,C],[A,B],[B,C],[A,C],[A,B],[B,C]];
+}
+/* 4 đội: random, không đội nào đá 3 trận liền, số lần đá liền chia đều nhất có thể */
+function order4(legs){
+  const rounds=[[[0,1],[2,3]],[[0,2],[1,3]],[[0,3],[1,2]]];
+  let best=[],bs=Infinity;
+  for(let n=0;n<500;n++){
+    const list=[];for(let l=0;l<legs;l++)shuffle(rounds.slice()).forEach(r=>list.push(...shuffle(r.slice())));
+    const b2b=[0,0,0,0];let bad=false;
+    list.forEach((g,i)=>{if(!i)return;const same=g.filter(t=>list[i-1].includes(t));
+      if(same.length>1)bad=true;
+      same.forEach(t=>{b2b[t]++;if(i>1&&list[i-2].includes(t))bad=true;});});
+    if(bad)continue;
+    const score=Math.max(...b2b)-Math.min(...b2b);
+    if(score<bs){bs=score;best=[];}
+    if(score===bs)best.push(list);
+  }
+  return best[Math.floor(Math.random()*best.length)];
+}
+function tally(games,ids){
+  const r={};ids.forEach(i=>r[i]={idx:i,p:0,w:0,d:0,l:0,gf:0,ga:0,pts:0});
+  games.forEach(g=>{if(!g.done||!r[g.a]||!r[g.b])return;
+    const x=goalsFor(g,g.a),y=goalsFor(g,g.b);
+    [[r[g.a],x,y],[r[g.b],y,x]].forEach(([t,f,a])=>{t.p++;t.gf+=f;t.ga+=a;if(f>a){t.w++;t.pts+=3;}else if(f===a){t.d++;t.pts++;}else t.l++;});});
+  return r;
+}
+/* gom các đội có cùng bộ chỉ số, nhóm chỉ số cao đứng trước */
+function cluster(list,key){
+  const cmp=(a,b)=>{const x=key(a),y=key(b);for(let i=0;i<x.length;i++)if(x[i]!==y[i])return y[i]-x[i];return 0;};
+  const out=[];list.slice().sort(cmp).forEach(t=>{const g=out[out.length-1];if(g&&cmp(g[0],t)===0)g.push(t);else out.push([t]);});
+  return out;
+}
+/* Điểm > hiệu số > đối đầu (điểm, hiệu số, bàn thắng) > tổng bàn thắng > bốc thăm. Trả về các nhóm đồng hạng */
+function standings(s,k){
+  const all=tally(s.games,[...Array(k).keys()]),out=[];
+  const drawPos=i=>s.draw.includes(i)?s.draw.indexOf(i):99;
+  const h2h=group=>{
+    if(group.length<2){out.push(group);return;}
+    const mini=tally(s.games,group.map(t=>t.idx));
+    const sub=cluster(group,t=>{const m=mini[t.idx];return [m.pts,m.gf-m.ga,m.gf];});
+    if(sub.length>1)sub.forEach(h2h);
+    else out.push(...cluster(group,t=>[t.gf,-drawPos(t.idx)]));
+  };
+  cluster(Object.values(all),t=>[t.pts,t.gf-t.ga]).forEach(h2h);
+  return out;
+}
+/* nhóm còn hoà tuyệt đối nằm vắt qua vạch đi tiếp (3 đội: top 2, 4 đội: top 1) */
+function cutTie(s,k){
+  const cut=k===3?2:1;let pos=0;
+  for(const g of standings(s,k)){if(pos<cut&&pos+g.length>cut)return g;pos+=g.length;}
+  return null;
+}
+function finalists(s,k){
+  if(k!==3||!groupDone(s)||cutTie(s,k))return null;
+  return standings(s,k).flat().slice(0,2).map(t=>t.idx);
+}
+function sameTeams(g,f){return f.includes(g.a)&&f.includes(g.b);}
+function getFinal(s,k){
+  const f=finalists(s,k);if(!f)return null;
+  return s.final&&sameTeams(s.final,f)?s.final:{id:'F',a:f[0],b:f[1],goals:[],done:false,pen:null};
+}
+function champOf(s,k){
+  if(!groupDone(s))return null;
+  if(k===4)return cutTie(s,k)?null:standings(s,k)[0][0].idx;
+  const g=getFinal(s,k);if(!g||!g.done)return null;
+  const x=goalsFor(g,g.a),y=goalsFor(g,g.b);
+  return x>y?g.a:y>x?g.b:g.pen;
+}
+function applySched(sp,op){
+  if(op.t==='sched'){
+    /* không đè lên lịch đã có kết quả; schedule=null là xoá lịch */
+    if(!op.schedule||!sp.schedule||!started(sp.schedule))sp.schedule=copy(op.schedule);
+    return;}
+  const s=sp.schedule,k=sp.teams.length;if(!s)return;
+  if(op.t==='draw'){if(!s.draw.includes(op.idx))s.draw.push(op.idx);}
+  else{
+    let g=s.games.find(x=>x.id===op.gid);
+    if(op.gid==='F'){g=getFinal(s,k);if(!g||g.a!==op.fa||g.b!==op.fb)return;s.final=g;}
+    if(!g)return;
+    if(op.t==='goal'){if(!g.done&&!g.goals.some(x=>x.id===op.goal.id))g.goals.push(copy(op.goal));}
+    else if(op.t==='ungoal'){if(!g.done)g.goals=g.goals.filter(x=>x.id!==op.goalId);}
+    else{g.done=op.v;if(g.id==='F')g.pen=op.v?op.pen:null;}
+    if(g.id!=='F')s.draw=[];
+  }
+  /* kết quả vòng bảng đổi làm đổi cặp chung kết thì bỏ trận chung kết cũ */
+  const f=finalists(s,k);
+  if(s.final&&f&&!sameTeams(s.final,f))s.final=null;
+}
 
 /* ---------- Avatar ---------- */
 function avatar(p,cls=''){
@@ -394,8 +533,8 @@ function renderPlayers(){
     <td class="c"><input type="checkbox" data-att="${esc(p.id)}" ${p.att?'checked':''} ${user?'':'disabled'} aria-label="Tham dự ${esc(p.name)}"></td>
     <td class="name" data-edit="${esc(p.id)}">${avatar(p)}${esc(p.name)}${p.gk?'<span class="gk">GK</span>':''}</td>
     <td class="c"><span class="pw ${pClass(p.power)}">${p.power}</span></td>
-    <td class="c hide-m">${esc(p.age||'')}</td><td class="c">${p.wins}</td><td class="c hide-m">${p.played}</td>
-    <td class="c"><button type="button" class="btn sm adm" data-edit="${esc(p.id)}">Sửa</button></td></tr>`).join('')||'<tr><td colspan="7" class="muted">Không có VĐV</td></tr>';
+    <td class="c hide-m">${esc(p.age||'')}</td><td class="c">${p.wins}</td><td class="c">${p.goals}</td><td class="c hide-m">${p.played}</td>
+    <td class="c"><button type="button" class="btn sm adm" data-edit="${esc(p.id)}">Sửa</button></td></tr>`).join('')||'<tr><td colspan="8" class="muted">Không có VĐV</td></tr>';
   const att=D.players.filter(p=>p.att).length;
   $('stTotal').textContent=D.players.length;$('stAtt').textContent=att;$('spAtt').textContent=att;
 }
@@ -420,7 +559,8 @@ function doSplit(){
   const st=stats(),att=D.players.filter(p=>p.att).map(p=>({...p,...st[p.id]}));
   const sel=$('teamCount').value,k=sel==='auto'?(att.length<20?3:4):+sel;
   if(att.length<k*2){$('spMsg').textContent=`Cần ít nhất ${k*2} người tham dự để chia ${k} đội (hiện có ${att.length}).`;return;}
-  if(D.split&&D.split.champ===null&&!confirm('Đội hình hiện tại chưa ghi kết quả. Random lại?'))return;
+  const sch=D.split&&D.split.schedule;
+  if(D.split&&D.split.champ===null&&!confirm(sch&&started(sch)?'Lịch thi đấu đang có kết quả nhưng chưa lưu vô địch. Random lại sẽ MẤT tỉ số và bàn thắng. Vẫn random?':'Đội hình hiện tại chưa ghi kết quả. Random lại?'))return;
   let c=[];for(let i=0;i<300;i++)c.push(splitOnce(att,k));
   const best=Math.min(...c.map(x=>x.score));c=c.filter(x=>x.score<=best);
   const r=c[Math.floor(Math.random()*c.length)];
@@ -436,7 +576,7 @@ function currentTeams(){
 let editing=null,sel=null; /* editing = mã đội hình đang sửa, sel = VĐV đang chọn */
 function renderSplit(){
   const T=currentTeams(),sp=D.split;
-  if(!T){editing=sel=null;$('editBar').classList.add('hidden');$('teams').innerHTML='';$('spMsg').textContent='Chưa có đội hình. Admin chọn người tham dự ở tab "Cầu thủ" rồi bấm RANDOM ĐỘI.';$('resultBox').classList.add('hidden');return;}
+  if(!T){editing=sel=null;renderSched(null);$('editBar').classList.add('hidden');$('teams').innerHTML='';$('spMsg').textContent='Chưa có đội hình. Admin chọn người tham dự ở tab "Cầu thủ" rồi bấm RANDOM ĐỘI.';$('resultBox').classList.add('hidden');return;}
   const open=!!user&&sp.champ===null,ed=open&&editing===sp.at;
   if(!ed)editing=sel=null;
   if(sel&&!T.some(t=>t.list.some(p=>p.id===sel)))sel=null;
@@ -455,11 +595,98 @@ function renderSplit(){
     <ol>${t.list.map(p=>`<li ${ed?`data-pick="${esc(p.id)}" tabindex="0" class="${p.id===sel?'sel':''}"`:''}>${avatar(p)}${esc(p.name)}${p.gk?'<span class="gk">GK</span>':''}${ed?`<button type="button" class="x" data-out="${esc(p.id)}" aria-label="Bỏ ${esc(p.name)} khỏi đội">✕</button>`:''}<span class="pw ${pClass(p.power)}">${p.power}</span></li>`).join('')}</ol>${ed?`<div class="tools">
       ${sel&&!t.list.some(p=>p.id===sel)?`<button type="button" class="btn pri" data-to="${t.idx}">Chuyển vào đội này</button>`:''}
       <select data-add="${t.idx}" aria-label="Thêm người vào đội ${esc(t.name)}"><option value="">+ Thêm người...</option>${opts}</select></div>`:''}</div>`).join('');
+  renderSched(T);
   $('resultBox').classList.remove('hidden');
+  const champBtn=(t,label,cls='')=>`<button type="button" class="btn ${cls}" style="background:${t.bg};color:${t.fg};font-weight:bold" data-champ="${t.idx}">${label}</button>`;
+  const manual=T.map(t=>champBtn(t,`Đội ${esc(t.name)} vô địch`)).join('');
+  const s=sp.schedule,win=s?champOf(s,T.length):null,w=T.find(t=>t.idx===win);
   $('champBtns').innerHTML=sp.champ!==null?'<span class="muted">Đã lưu kết quả. Xem tab Lịch sử.</span>'
     :ed?'<span class="muted">Bấm "Xong" để ghi kết quả.</span>'
-    :T.map(t=>`<button type="button" class="btn" style="background:${t.bg};color:${t.fg};font-weight:bold" data-champ="${t.idx}">Đội ${esc(t.name)} vô địch</button>`).join('');
+    :!s?manual
+    :(w?champBtn(w,`🏆 Lưu kết quả: Đội ${esc(w.name)} vô địch`,'big'):'<span class="muted">Đội vô địch sẽ hiện ở đây khi nhập đủ kết quả.</span>')
+      +`<details style="width:100%"><summary class="muted">Chọn đội vô địch thủ công</summary><div class="row" style="margin-top:8px">${manual}</div></details>`;
 }
+
+/* ---------- Lịch thi đấu & kết quả ---------- */
+function chip(i){const t=TEAM_DEF[i];return `<span class="chip" style="background:${t.bg};color:${t.fg}">${esc(t.name)}</span>`;}
+function nameOf(pid){if(!pid)return 'Phản lưới';const p=D.players.find(x=>x.id===pid);return p?p.name:'(đã xoá)';}
+function scorers(g,side){
+  const n=new Map();g.goals.forEach(x=>{if(x.side===side)n.set(x.pid,(n.get(x.pid)||0)+1);});
+  return [...n].map(([pid,c])=>esc(nameOf(pid))+(c>1?' ×'+c:'')).join(', ');
+}
+function scoreText(g){return g.done||g.goals.length?`${goalsFor(g,g.a)} - ${goalsFor(g,g.b)}`:'vs';}
+function renderSched(T){
+  const sp=D.split,k=T?T.length:0,s=T&&sp.schedule,open=!!s&&sp.champ===null;
+  const canCreate=!!T&&!sp.schedule&&sp.champ===null&&!!user&&(k===3||k===4);
+  $('schedBox').classList.toggle('hidden',!s&&!canCreate);
+  $('schedSetup').classList.toggle('hidden',!canCreate);
+  $('legs').classList.toggle('hidden',k!==4);
+  $('btnDelSched').classList.toggle('hidden',!open);
+  if(!s){
+    $('games').innerHTML=$('table').innerHTML=$('tie').innerHTML='';
+    $('schedNote').textContent=!canCreate?'':k===3?'3 đội: vòng tròn 2 lượt (6 trận), 2 đội đầu đá chung kết. Đội đông người hơn (bằng người thì mạnh hơn) đá 2 trận liên tiếp trước.':'4 đội: vòng tròn, thứ tự trận random, không đội nào đá quá 2 trận liên tiếp.';
+    renderGame();return;
+  }
+  $('schedNote').textContent=`${s.games.length} trận × ${s.min} phút${k===3?' + chung kết':''}. Thắng 3, hoà 1, thua 0. Bằng điểm: hiệu số → đối đầu → tổng bàn thắng → bốc thăm/luân lưu.`;
+  const row=(g,title,i)=>`<div class="game">
+    <div class="gh"><span class="muted">${title} · phút ${i*s.min}–${(i+1)*s.min}${g.done?' · đã xong':g.goals.length?' · đang đá':''}</span>${open?`<button type="button" class="btn sm adm" data-game="${g.id}">${g.done?'Sửa':'Ghi kết quả'}</button>`:''}</div>
+    <div class="tr">${chip(g.a)}</div><div class="score">${scoreText(g)}</div><div>${chip(g.b)}</div>
+    <div class="sc tr">${scorers(g,g.a)}</div><div></div><div class="sc">${scorers(g,g.b)}</div>
+    ${g.pen!=null&&goalsFor(g,g.a)===goalsFor(g,g.b)?`<div class="gh"><span class="muted">Luân lưu: ${esc(TEAM_DEF[g.pen].name)} thắng</span></div>`:''}</div>`;
+  const final=k===3?getFinal(s,k):null;
+  $('games').innerHTML=s.games.map((g,i)=>row(g,'Trận '+(i+1),i)).join('')
+    +(k!==3?'':final?row(final,'<b>Chung kết</b>',s.games.length):'<p class="muted">Chung kết: 2 đội đứng đầu sau khi đá xong 6 trận.</p>');
+  let rank=1;
+  const rows=standings(s,k).map(group=>{const r=rank;rank+=group.length;
+    return group.map(t=>`<tr><td>${r}</td><td>${chip(t.idx)}</td><td class="c">${t.p}</td><td class="c">${t.w}</td><td class="c">${t.d}</td><td class="c">${t.l}</td><td class="c hide-m">${t.gf}:${t.ga}</td><td class="c">${t.gf-t.ga>0?'+':''}${t.gf-t.ga}</td><td class="c"><b>${t.pts}</b></td></tr>`).join('');}).join('');
+  $('table').innerHTML=`<h4 style="margin:14px 0 4px">Bảng xếp hạng</h4><table><thead><tr><th>#</th><th>Đội</th><th class="c">Trận</th><th class="c">T</th><th class="c">H</th><th class="c">B</th><th class="c hide-m">BT:BB</th><th class="c">HS</th><th class="c">Điểm</th></tr></thead><tbody>${rows}</tbody></table>`;
+  const tie=open&&groupDone(s)?cutTie(s,k):null,champ=champOf(s,k);
+  $('tie').innerHTML=tie?`<p class="muted">Hoà tuyệt đối. Bốc thăm hoặc đá luân lưu rồi chọn đội thắng:</p><div class="row adm">${tie.map(t=>`<button type="button" class="btn" data-draw="${t.idx}">${esc(TEAM_DEF[t.idx].name)}</button>`).join('')}</div>`
+    :champ!==null?`<p class="stat">🏆 Vô địch: ${chip(champ)}</p>`:'';
+  renderGame();
+}
+let gameId=null;
+function currentGame(){
+  const sp=D.split,s=sp&&sp.champ===null&&sp.schedule;if(!s)return null;
+  return gameId==='F'?getFinal(s,sp.teams.length):s.games.find(g=>g.id===gameId)||null;
+}
+function renderGame(){
+  const dlg=$('gameDlg'),g=gameId&&currentGame();
+  if(!g||!user){gameId=null;if(dlg.open)dlg.close();return;}
+  const T=currentTeams(),team=i=>T.find(t=>t.idx===i);
+  const n=pid=>g.goals.filter(x=>x.pid===pid).length;
+  const col=i=>`<div>${team(i).list.map(p=>`<button type="button" class="btn sm" data-goal="${esc(p.id)}" data-side="${i}">${esc(p.name)}${n(p.id)?` <b>⚽${n(p.id)}</b>`:''}</button>`).join('')}<button type="button" class="btn sm" data-goal="" data-side="${i}">+ Phản lưới</button></div>`;
+  const list=g.goals.map(x=>`<div class="goal"><span>⚽ ${esc(nameOf(x.pid))} → ${chip(x.side)}</span>${g.done?'':`<button type="button" class="btn sm danger" data-ungoal="${esc(x.id)}" aria-label="Xoá bàn này">✕</button>`}</div>`).join('');
+  const draw=g.id==='F'&&goalsFor(g,g.a)===goalsFor(g,g.b);
+  const acts=g.done?'<button type="button" class="btn" data-done="0">Mở lại trận</button>'
+    :draw?[g.a,g.b].map(i=>`<button type="button" class="btn pri" data-done="1" data-pen="${i}">${esc(TEAM_DEF[i].name)} thắng luân lưu</button>`).join('')
+    :'<button type="button" class="btn pri" data-done="1">Kết thúc trận</button>';
+  $('gBody').innerHTML=`<h3 style="margin:0">${g.id==='F'?'Chung kết':'Trận '+g.id.slice(1)}</h3>
+    <div class="gscore"><div class="tr">${chip(g.a)}</div><div class="score">${goalsFor(g,g.a)} - ${goalsFor(g,g.b)}</div><div>${chip(g.b)}</div></div>
+    ${g.done?'':`<p class="muted">Bấm tên người ghi bàn:</p><div class="gcols">${col(g.a)}${col(g.b)}</div>`}
+    <div style="margin-top:10px">${list}</div>
+    <div class="row" style="margin-top:12px;justify-content:flex-end"><button type="button" class="btn" data-close>Đóng</button>${acts}</div>`;
+}
+function gameOp(extra){const g=currentGame();if(g)commit({at:D.split.at,gid:g.id,fa:g.a,fb:g.b,...extra});}
+$('gameDlg').addEventListener('click',e=>{
+  const b=e.target.closest('button');if(!b)return;
+  if(b.dataset.goal!==undefined)gameOp({t:'goal',goal:{id:newId('b'),side:+b.dataset.side,pid:b.dataset.goal}});
+  else if(b.dataset.ungoal)gameOp({t:'ungoal',goalId:b.dataset.ungoal});
+  else if(b.dataset.done){gameOp({t:'done',v:b.dataset.done==='1',pen:b.dataset.pen===undefined?null:+b.dataset.pen});if(b.dataset.done==='1'){gameId=null;$('gameDlg').close();}}
+  else if('close' in b.dataset){gameId=null;$('gameDlg').close();}
+});
+$('gameDlg').addEventListener('close',()=>{if(!$('gameDlg').open)gameId=null;});
+$('games').addEventListener('click',e=>{const b=e.target.closest('[data-game]');if(!b||!user)return;gameId=b.dataset.game;renderGame();if(gameId)$('gameDlg').showModal();});
+$('tie').addEventListener('click',e=>{const b=e.target.closest('[data-draw]');if(b)commit({t:'draw',at:D.split.at,idx:+b.dataset.draw});});
+$('btnSched').addEventListener('click',()=>{
+  const T=currentTeams();if(!T)return;
+  if(T.some(t=>!t.list.length)){toast('Có đội chưa có người');return;}
+  let min=parseInt($('gameMin').value,10);min=isFinite(min)?Math.max(1,Math.min(90,min)):10;
+  const legs=T.length===3?2:+$('legs').value;
+  commit({t:'sched',at:D.split.at,schedule:{min,legs,games:toGames(T.length===3?order3(D):order4(legs)),final:null,draw:[]}});
+});
+$('btnDelSched').addEventListener('click',()=>{const s=D.split.schedule;
+  if(confirm(started(s)?'Xoá lịch sẽ mất toàn bộ tỉ số và bàn thắng của buổi này. Xoá?':'Xoá lịch thi đấu?'))commit({t:'sched',at:D.split.at,schedule:null});});
 function teamOf(id){return D.split.teams.find(t=>t.ids.includes(id));}
 function pick(id){
   if(sel&&sel!==id&&teamOf(sel)!==teamOf(id)){const a=sel;sel=null;commit({t:'swap',at:D.split.at,a,b:id});return;}
@@ -486,11 +713,15 @@ function recordChamp(idx){
 }
 
 /* ---------- Lịch sử ---------- */
+function gameLog(m){
+  if(!m.games||!m.games.length)return '';
+  return `<details class="muted"><summary>Tỉ số ${m.games.length} trận</summary>${m.games.map(g=>`<div>${g.id==='F'?'CK: ':''}${esc(TEAM_DEF[g.a].name)} ${scoreText(g)} ${esc(TEAM_DEF[g.b].name)}${g.goals.length?` (⚽ ${[scorers(g,g.a),scorers(g,g.b)].filter(Boolean).join(', ')})`:''}</div>`).join('')}</details>`;
+}
 function renderHistory(){
   const byId={};D.players.forEach(p=>byId[p.id]=p.name);
   const ms=[...D.matches].sort((a,b)=>b.date.localeCompare(a.date));
   $('hiBody').innerHTML=ms.map(m=>{const ids=Object.keys(m.results);const w=ids.filter(i=>m.results[i]==='W').map(i=>esc(byId[i]||'(đã xoá)'));
-    return `<tr><td>${fmt(m.date)}</td><td class="c">${ids.length}</td><td>${m.champion?'<b>'+esc(m.champion)+'</b>: ':''}${w.join(', ')}</td><td class="c"><button type="button" class="btn sm danger adm" data-delm="${esc(m.id)}">Xoá</button></td></tr>`;}).join('')||'<tr><td colspan="4" class="muted">Chưa có trận nào</td></tr>';
+    return `<tr><td>${fmt(m.date)}</td><td class="c">${ids.length}</td><td>${m.champion?'<b>'+esc(m.champion)+'</b>: ':''}${w.join(', ')}${gameLog(m)}</td><td class="c"><button type="button" class="btn sm danger adm" data-delm="${esc(m.id)}">Xoá</button></td></tr>`;}).join('')||'<tr><td colspan="4" class="muted">Chưa có trận nào</td></tr>';
 }
 
 function renderAll(){syncUI();renderPlayers();renderSplit();renderHistory();
@@ -506,7 +737,7 @@ $('fAvDel').addEventListener('click',()=>{avNew='';showAv();});
 function openDlg(id){if(!user)return;editId=id;const p=D.players.find(x=>x.id===id);
   $('dlgTitle').textContent=p?'Sửa VĐV':'Thêm VĐV';
   $('fName').value=p?p.name:'';$('fAge').value=p?(p.age||''):'';$('fBase').value=p?p.base:5;$('fGK').checked=p?p.gk:false;
-  $('fNote').textContent=p?`Sức mạnh hiện tại = khởi điểm + kết quả ${stats()[p.id].played} trận đã đá.`:'';
+  $('fNote').textContent=p?`Sức mạnh hiện tại = khởi điểm + kết quả ${stats()[p.id].played} trận đã đá. Đã ghi ${stats()[p.id].goals} bàn.`:'';
   $('dlgDelete').classList.toggle('hidden',!p);
   avNew=undefined;showAv();
   dlg.showModal();}
@@ -551,8 +782,10 @@ $('champBtns').addEventListener('click',e=>{const b=e.target.closest('[data-cham
 $('hiBody').addEventListener('click',e=>{const b=e.target.closest('[data-delm]');if(!b)return;if(confirm('Xoá trận này? Sức mạnh sẽ được tính lại.'))commit({t:'delm',id:b.dataset.delm});});
 $('btnCopy').addEventListener('click',()=>{const T=currentTeams();if(!T)return;const d=D.split.date||$('matchDate').value;
   const txt=`VISION FC - ${d?fmt(d):''}\n`+T.map(t=>`\nĐỘI ${t.name} (${t.list.length} người, SM ${t.sum})\n`+t.list.map((p,i)=>`${i+1}. ${p.name}${p.gk?' (GK)':''}`).join('\n')).join('\n');
-  const fb=()=>{$('copyText').value=txt;$('copyDlg').showModal();$('copyText').select();};
-  try{navigator.clipboard.writeText(txt).then(()=>toast('Đã copy đội hình'),fb);}catch(e){fb();}});
+  const s=D.split.schedule,nm=i=>TEAM_DEF[i].name;
+  const full=s?txt+`\n\nLỊCH THI ĐẤU (${s.min} phút/trận)\n`+s.games.map((g,i)=>`${i+1}. ${nm(g.a)} ${scoreText(g)} ${nm(g.b)}`).join('\n'):txt;
+  const fb=()=>{$('copyText').value=full;$('copyDlg').showModal();$('copyText').select();};
+  try{navigator.clipboard.writeText(full).then(()=>toast('Đã copy đội hình'),fb);}catch(e){fb();}});
 $('copyClose').addEventListener('click',()=>$('copyDlg').close());
 $('btnExport').addEventListener('click',exportData);
 $('btnReset').addEventListener('click',()=>{if(confirm('Khôi phục dữ liệu gốc (33 VĐV, 4 giải)? Mọi thay đổi (kể cả trên cloud) sẽ mất.')){const n=defaultData();n.players.forEach(p=>{const o=D.players.find(x=>x.id===p.id&&x.name===p.name);if(o&&o.av)p.av=o.av;});if(commit({t:'replace',data:n}))toast('Đã khôi phục');}});
