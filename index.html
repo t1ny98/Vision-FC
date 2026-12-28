@@ -334,6 +334,15 @@ function apply(d,op){
       if(same){const sch=d.split.schedule;m.teams=copy(d.split.teams);
         if(sch)m.games=copy(gamesOf(sch).filter(g=>g.done||g.goals.length));
         d.split=null;}}}
+  else if(['hgoal','hungoal','hpen','hchamp'].includes(op.t)){
+    const m=d.matches.find(x=>x.id===op.mid);
+    if(m&&op.t==='hchamp'){const t=(m.teams||[]).find(x=>x.idx===op.idx);
+      if(t){m.idx=op.idx;m.champion=op.champion;Object.keys(m.results).forEach(id=>m.results[id]=t.ids.includes(id)?'W':'L');}}
+    else{const g=m&&(m.games||[]).find(x=>x.id===op.gid);
+      if(!g){}
+      else if(op.t==='hgoal'){if(!g.goals.some(x=>x.id===op.goal.id))g.goals.push(copy(op.goal));}
+      else if(op.t==='hungoal')g.goals=g.goals.filter(x=>x.id!==op.goalId);
+      else g.pen=op.pen;}}
   else if(op.t==='delm')d.matches=d.matches.filter(m=>m.id!==op.id);
   else if(op.t==='replace'){const n=copy(op.data);Object.keys(d).forEach(k=>delete d[k]);Object.assign(d,n);}
   d.updatedAt=op.time;
@@ -679,37 +688,54 @@ function renderSched(T){
     :champ!==null?`<p class="stat">🏆 Vô địch: ${chip(champ)}</p>`:'';
   renderGame();
 }
-let gameId=null;
+let gameId=null,gameMid=null; /* gameMid: đang sửa trận của một giải đã lưu */
+function gameCtx(){
+  if(!gameId)return null;
+  if(gameMid){
+    const m=D.matches.find(x=>x.id===gameMid),g=m&&(m.games||[]).find(x=>x.id===gameId);if(!g)return null;
+    const list=i=>{const t=(m.teams||[]).find(t=>t.idx===i);return (t?t.ids:Object.keys(m.results)).map(id=>D.players.find(p=>p.id===id)).filter(Boolean);};
+    return {g,m,list};
+  }
+  const g=currentGame(),T=g&&currentTeams();
+  return g?{g,list:i=>T.find(t=>t.idx===i).list}:null;
+}
+function closeGame(){gameId=gameMid=null;if($('gameDlg').open)$('gameDlg').close();}
 function currentGame(){
   const sp=D.split,s=sp&&sp.champ===null&&sp.schedule;if(!s)return null;
   return isPlayoff(gameId)?getPlayoff(s,sp.teams.length,gameId):s.games.find(g=>g.id===gameId)||null;
 }
 function renderGame(){
-  const dlg=$('gameDlg'),g=gameId&&currentGame();
-  if(!g||!user){gameId=null;if(dlg.open)dlg.close();return;}
-  const T=currentTeams(),team=i=>T.find(t=>t.idx===i);
+  const c=gameCtx();
+  if(!c||!user){closeGame();return;}
+  const g=c.g,hist=!!gameMid,locked=g.done&&!hist;
   const n=pid=>g.goals.filter(x=>x.pid===pid).length;
-  const col=i=>`<div>${team(i).list.map(p=>`<button type="button" class="btn sm" data-goal="${esc(p.id)}" data-side="${i}">${esc(p.name)}${n(p.id)?` <b>⚽${n(p.id)}</b>`:''}</button>`).join('')}<button type="button" class="btn sm" data-goal="" data-side="${i}">+ Phản lưới</button></div>`;
-  const list=g.goals.map(x=>`<div class="goal"><span>⚽ ${esc(nameOf(x.pid))} → ${chip(x.side)}</span>${g.done?'':`<button type="button" class="btn sm danger" data-ungoal="${esc(x.id)}" aria-label="Xoá bàn này">✕</button>`}</div>`).join('');
+  const col=i=>`<div>${c.list(i).map(p=>`<button type="button" class="btn sm" data-goal="${esc(p.id)}" data-side="${i}">${esc(p.name)}${n(p.id)?` <b>⚽${n(p.id)}</b>`:''}</button>`).join('')}<button type="button" class="btn sm" data-goal="" data-side="${i}">+ Phản lưới</button></div>`;
+  const list=g.goals.map(x=>`<div class="goal"><span>⚽ ${esc(nameOf(x.pid))} → ${chip(x.side)}</span>${locked?'':`<button type="button" class="btn sm danger" data-ungoal="${esc(x.id)}" aria-label="Xoá bàn này">✕</button>`}</div>`).join('');
   const draw=isPlayoff(g.id)&&goalsFor(g,g.a)===goalsFor(g,g.b);
-  const acts=g.done?'<button type="button" class="btn" data-done="0">Mở lại trận</button>'
+  const acts=hist?(draw?[g.a,g.b].map(i=>`<button type="button" class="btn ${g.pen===i?'pri':''}" data-hpen="${i}">${g.pen===i?'✓ ':''}${esc(TEAM_DEF[i].name)} thắng luân lưu</button>`).join(''):'')
+    :g.done?'<button type="button" class="btn" data-done="0">Mở lại trận</button>'
     :draw?[g.a,g.b].map(i=>`<button type="button" class="btn pri" data-done="1" data-pen="${i}">${esc(TEAM_DEF[i].name)} thắng luân lưu</button>`).join('')
     :'<button type="button" class="btn pri" data-done="1">Kết thúc trận</button>';
-  $('gBody').innerHTML=`<h3 style="margin:0">${gameTitle(g)}</h3>
+  $('gBody').innerHTML=`<h3 style="margin:0">${gameTitle(g)}${hist?' · '+fmt(c.m.date):''}</h3>
     <div class="gscore"><div class="tr">${chip(g.a)}</div><div class="score">${goalsFor(g,g.a)} - ${goalsFor(g,g.b)}</div><div>${chip(g.b)}</div></div>
-    ${g.done?'':`<p class="muted">Bấm tên người ghi bàn:</p><div class="gcols">${col(g.a)}${col(g.b)}</div>`}
+    ${locked?'':`<p class="muted">Bấm tên người ghi bàn${hist?', bấm ✕ ở dưới để xoá. Thay đổi được lưu ngay':''}:</p><div class="gcols">${col(g.a)}${col(g.b)}</div>`}
     <div style="margin-top:10px">${list}</div>
     <div class="row" style="margin-top:12px;justify-content:flex-end"><button type="button" class="btn" data-close>Đóng</button>${acts}</div>`;
 }
-function gameOp(extra){const g=currentGame();if(g)commit({at:D.split.at,gid:g.id,fa:g.a,fb:g.b,...extra});}
+function gameOp(extra){
+  const c=gameCtx();if(!c)return;
+  if(gameMid)commit({...extra,t:'h'+extra.t,mid:gameMid,gid:c.g.id});
+  else commit({at:D.split.at,gid:c.g.id,fa:c.g.a,fb:c.g.b,...extra});
+}
 $('gameDlg').addEventListener('click',e=>{
   const b=e.target.closest('button');if(!b)return;
   if(b.dataset.goal!==undefined)gameOp({t:'goal',goal:{id:newId('b'),side:+b.dataset.side,pid:b.dataset.goal}});
   else if(b.dataset.ungoal)gameOp({t:'ungoal',goalId:b.dataset.ungoal});
-  else if(b.dataset.done){gameOp({t:'done',v:b.dataset.done==='1',pen:b.dataset.pen===undefined?null:+b.dataset.pen});if(b.dataset.done==='1'){gameId=null;$('gameDlg').close();}}
-  else if('close' in b.dataset){gameId=null;$('gameDlg').close();}
+  else if(b.dataset.hpen!==undefined)commit({t:'hpen',mid:gameMid,gid:gameId,pen:+b.dataset.hpen});
+  else if(b.dataset.done){gameOp({t:'done',v:b.dataset.done==='1',pen:b.dataset.pen===undefined?null:+b.dataset.pen});if(b.dataset.done==='1')closeGame();}
+  else if('close' in b.dataset)closeGame();
 });
-$('gameDlg').addEventListener('close',()=>{if(!$('gameDlg').open)gameId=null;});
+$('gameDlg').addEventListener('close',()=>{if(!$('gameDlg').open)gameId=gameMid=null;});
 $('games').addEventListener('click',e=>{
   const end=e.target.closest('[data-end]');
   if(end){gameId=end.dataset.end;const g=currentGame(),at=D.split.at;gameId=null;
@@ -772,8 +798,10 @@ function renderHistory(){
     const head=`<div class="row"><b>${fmt(m.date)}</b><span class="muted grow">${ids.length} người</span>${games.length?`<span class="muted more">${games.length} trận </span>`:del}</div>
       <div class="line">🏆 ${m.champion?'<b>'+esc(m.champion)+'</b>: ':''}${w.join(', ')}</div>
       ${max?`<div class="line">👑 Vua phá lưới giải: <b>${kings.join(', ')}</b> (${max} bàn)</div>`:''}`;
+    const champIdx=m.idx!==undefined?m.idx:TEAM_DEF.findIndex(t=>t.name===m.champion);
+    const fix=m.teams?`<div class="adm" style="margin-top:10px"><div class="muted">Đổi đội vô địch (sửa tỉ số không tự đổi):</div><div class="row" style="margin-top:6px">${m.teams.map(t=>`<button type="button" class="btn sm" style="background:${TEAM_DEF[t.idx].bg};color:${TEAM_DEF[t.idx].fg};font-weight:bold" data-hchamp="${t.idx}" data-mid="${esc(m.id)}">${t.idx===champIdx?'✓ ':''}${esc(TEAM_DEF[t.idx].name)}</button>`).join('')}</div></div>`:'';
     return games.length?`<details class="card giai" data-id="${esc(m.id)}"${opened.has(m.id)?' open':''}><summary>${head}</summary>
-      ${games.map(g=>matchHtml(g,`<span class="muted">${gameTitle(g)}</span>`)).join('')}<div style="margin-top:10px">${del}</div></details>`
+      ${games.map(g=>matchHtml(g,`<span class="muted">${gameTitle(g)}</span><button type="button" class="btn sm adm" data-hedit="${g.id}" data-mid="${esc(m.id)}">Sửa</button>`)).join('')}${fix}<div style="margin-top:14px">${del}</div></details>`
       :`<div class="card">${head}</div>`;
   }).join('')||'<div class="card muted">Chưa có giải nào</div>';
 }
@@ -832,7 +860,15 @@ $('btnNone').addEventListener('click',()=>{commit({t:'att',v:false});});
 $('btnAdd').addEventListener('click',()=>openDlg(null));
 $('btnRandom').addEventListener('click',doSplit);
 $('champBtns').addEventListener('click',e=>{const b=e.target.closest('[data-champ]');if(b)recordChamp(+b.dataset.champ);});
-$('hiList').addEventListener('click',async e=>{const b=e.target.closest('[data-delm]');if(!b)return;if(await ask('Xoá giải này? Sức mạnh và bàn thắng sẽ được tính lại.'))commit({t:'delm',id:b.dataset.delm});});
+$('hiList').addEventListener('click',async e=>{
+  const edit=e.target.closest('[data-hedit]'),champ=e.target.closest('[data-hchamp]'),del=e.target.closest('[data-delm]');
+  if(edit){if(!user)return;gameMid=edit.dataset.mid;gameId=edit.dataset.hedit;renderGame();if(gameId)$('gameDlg').showModal();}
+  else if(champ){
+    const idx=+champ.dataset.hchamp,mid=champ.dataset.mid,m=D.matches.find(x=>x.id===mid),name=TEAM_DEF[idx].name;
+    if(m&&name!==m.champion&&await ask(`Đổi đội vô địch giải ${fmt(m.date)} thành ${name}?\nSức mạnh của mọi người sẽ được tính lại.`))commit({t:'hchamp',mid,idx,champion:name});
+  }
+  else if(del&&await ask('Xoá giải này? Sức mạnh và bàn thắng sẽ được tính lại.'))commit({t:'delm',id:del.dataset.delm});
+});
 $('btnCopy').addEventListener('click',()=>{const T=currentTeams();if(!T)return;const d=D.split.date||$('matchDate').value;
   const txt=`VISION FC - ${d?fmt(d):''}\n`+T.map(t=>`\nĐỘI ${t.name} (${t.list.length} người, SM ${t.sum})\n`+t.list.map((p,i)=>`${i+1}. ${p.name}${p.gk?' (GK)':''}`).join('\n')).join('\n');
   const s=D.split.schedule,nm=i=>TEAM_DEF[i].name;
