@@ -127,7 +127,6 @@ body.ro .adm{display:none!important}
         <th class="c" data-sort="power">SM</th>
         <th class="c" data-sort="wins">Vô Địch</th>
         <th class="c" data-sort="goals">Bàn Thắng</th>
-        <th class="c hide-m" data-sort="played">Đã đá</th>
         <th class="c"></th>
       </tr></thead>
       <tbody id="plBody"></tbody>
@@ -222,19 +221,22 @@ body.ro .adm{display:none!important}
     <h3 id="dlgTitle" style="margin:0">Thêm VĐV</h3>
     <div class="row" style="margin-top:12px">
       <span id="fAvView"></span>
-      <label class="btn sm" for="fAv" style="margin:0;color:var(--text);line-height:20px">Chọn ảnh</label>
+      <label class="btn sm adm" for="fAv" style="margin:0;color:var(--text);line-height:20px">Chọn ảnh</label>
       <input type="file" id="fAv" accept="image/*" class="hidden">
-      <button type="button" class="btn sm danger" id="fAvDel">Xoá ảnh</button>
+      <button type="button" class="btn sm danger adm" id="fAvDel">Xoá ảnh</button>
     </div>
     <label for="fName">Tên</label><input id="fName" required maxlength="40" autocomplete="off">
-    <label for="fBase">Sức mạnh khởi điểm (1–10)</label><input id="fBase" type="number" inputmode="numeric" min="1" max="10" value="5">
-    <label class="ck"><input type="checkbox" id="fGK"> Thủ môn (GK)</label>
-    <p class="muted" id="fNote"></p>
+    <label for="fAge">Tuổi</label><input id="fAge" type="number" inputmode="numeric" min="10" max="80">
+    <div class="adm">
+      <label for="fBase">Sức mạnh khởi điểm (1–10)</label><input id="fBase" type="number" inputmode="numeric" min="1" max="10" value="5">
+      <label class="ck"><input type="checkbox" id="fGK"> Thủ môn (GK)</label>
+    </div>
+    <div id="fNote" style="margin-top:12px"></div>
     <div class="row" style="margin-top:10px">
-      <button type="button" class="btn danger" id="dlgDelete">Xoá VĐV</button>
+      <button type="button" class="btn danger adm" id="dlgDelete">Xoá VĐV</button>
       <span class="grow"></span>
       <button type="button" class="btn" id="dlgCancel">Huỷ</button>
-      <button type="submit" class="btn pri">Lưu</button>
+      <button type="submit" class="btn pri adm">Lưu</button>
     </div>
   </form>
 </dialog>
@@ -558,8 +560,8 @@ function renderPlayers(){
     <td class="c"><input type="checkbox" data-att="${esc(p.id)}" ${p.att?'checked':''} ${user?'':'disabled'} aria-label="Tham dự ${esc(p.name)}"></td>
     <td class="name" data-edit="${esc(p.id)}">${avatar(p)}${esc(p.name)}${p.gk?'<span class="gk">GK</span>':''}</td>
     <td class="c"><span class="pw ${pClass(p.power)}">${p.power}</span></td>
-    <td class="c">${p.wins}</td><td class="c">${p.goals}</td><td class="c hide-m">${p.played}</td>
-    <td class="c"><button type="button" class="btn sm adm" data-edit="${esc(p.id)}">Sửa</button></td></tr>`).join('')||'<tr><td colspan="7" class="muted">Không có VĐV</td></tr>';
+    <td class="c">${p.wins}</td><td class="c">${p.goals}</td>
+    <td class="c"><button type="button" class="btn sm adm" data-edit="${esc(p.id)}">Sửa</button></td></tr>`).join('')||'<tr><td colspan="6" class="muted">Không có VĐV</td></tr>';
   const att=D.players.filter(p=>p.att).length;
   $('stTotal').textContent=D.players.length;$('stAtt').textContent=att;$('spAtt').textContent=att;
 }
@@ -816,10 +818,12 @@ function showAv(){const p=D.players.find(x=>x.id===editId),av=avNew!==undefined?
 $('fAv').addEventListener('change',async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;
   try{avNew=await shrink(f);showAv();}catch(err){toast('Không đọc được ảnh này');}});
 $('fAvDel').addEventListener('click',()=>{avNew='';showAv();});
-function openDlg(id){if(!user)return;editId=id;const p=D.players.find(x=>x.id===id);
-  $('dlgTitle').textContent=p?'Sửa VĐV':'Thêm VĐV';
-  $('fName').value=p?p.name:'';$('fBase').value=p?p.base:5;$('fGK').checked=p?p.gk:false;
-  $('fNote').textContent=p?`Sức mạnh hiện tại = khởi điểm + kết quả ${stats()[p.id].played} trận đã đá. Đã ghi ${stats()[p.id].goals} bàn.`:'';
+function openDlg(id){const p=D.players.find(x=>x.id===id);if(!user&&!p)return;editId=id;
+  $('fName').disabled=$('fAge').disabled=!user;$('dlgCancel').textContent=user?'Huỷ':'Đóng';
+  $('dlgTitle').textContent=!user?'Thông tin VĐV':p?'Sửa VĐV':'Thêm VĐV';
+  $('fName').value=p?p.name:'';$('fAge').value=p?(p.age||''):'';$('fBase').value=p?p.base:5;$('fGK').checked=p?p.gk:false;
+  const st=p&&stats()[p.id];
+  $('fNote').innerHTML=st?`<div>Số trận đã đá: <b>${st.played}</b></div><div>Vô địch: <b>${st.wins}</b> · Bàn thắng: <b>${st.goals}</b></div><div>Sức mạnh hiện tại: <b>${st.power}</b></div>`:'';
   $('dlgDelete').classList.toggle('hidden',!p);
   avNew=undefined;showAv();
   dlg.showModal();}
@@ -828,9 +832,10 @@ $('dlgDelete').addEventListener('click',async()=>{const id=editId,p=D.players.fi
 $('dlgForm').addEventListener('submit',e=>{
   const name=$('fName').value.trim();if(!name){e.preventDefault();return;}
   let base=parseInt($('fBase').value,10);base=isFinite(base)?clamp(base):5;
+  let age=parseInt($('fAge').value,10);age=isFinite(age)?Math.max(10,Math.min(80,age)):'';
   const gk=$('fGK').checked;
   const av=avNew===undefined?{}:{av:avNew};
-  if(commit(editId?{t:'edit',id:editId,v:{name,base,gk,...av}}:{t:'add',p:{id:newId('p'),name,age:'',base,gk,att:false,...av}}))toast('Đã lưu');
+  if(commit(editId?{t:'edit',id:editId,v:{name,age,base,gk,...av}}:{t:'add',p:{id:newId('p'),name,age,base,gk,att:false,...av}}))toast('Đã lưu');
 });
 
 /* ---------- Xuất / nhập ---------- */
